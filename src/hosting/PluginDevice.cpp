@@ -118,6 +118,22 @@ std::vector<ParameterSpec> specsWith(juce::AudioPluginInstance& plugin, const st
     text->plugin = &plugin;
     return describeParameters(plugin, text);
 }
+
+/** -120 dB: below it a plugin's output counts as silence. */
+constexpr float silence = 1.0e-6f;
+
+bool allZero(const float* x, int n) noexcept LATTICE_NONBLOCKING
+{
+    for (int i = 0; i < n; ++i)
+        if (x[i] != 0.0f)
+            return false;
+    return true;
+}
+
+std::size_t noteIndex(const std::uint8_t* bytes) noexcept LATTICE_NONBLOCKING
+{
+    return static_cast<std::size_t>(bytes[0] & 15) * 128 + (bytes[1] & 127);
+}
 } // namespace
 
 HostedPluginDevice::HostedPluginDevice(std::int64_t deviceId, const juce::String& typeId,
@@ -133,7 +149,8 @@ HostedPluginDevice::HostedPluginDevice(std::int64_t deviceId, const juce::String
       instance(std::move(plugin)),
       words(std::move(text)),
       reportName((instance->getName() + " (" + instance->getPluginDescription().pluginFormatName + ")").toStdString()),
-      count(instance->getParameters().size())
+      count(instance->getParameters().size()),
+      clap(dynamic_cast<ClapPluginInstance*>(instance.get()))
 {
     JUCE_ASSERT_MESSAGE_THREAD
     for (auto* p : instance->getParameters())
@@ -174,7 +191,7 @@ void HostedPluginDevice::setMpe(bool on) noexcept
     mpeWanted = on;
     const bool effective = on && mtsOn.load(std::memory_order_relaxed) < 0;
     mpeOn.store(effective, std::memory_order_relaxed);
-    if (auto* clap = dynamic_cast<ClapPluginInstance*>(instance.get()))
+    if (clap != nullptr)
         clap->setMpeInput(effective);
 }
 
@@ -200,6 +217,7 @@ void HostedPluginDevice::forgetChanges()
     for (int i = 0; i < count; ++i)
         known[static_cast<std::size_t>(i)] = pluginParameters[static_cast<std::size_t>(i)]->getValue();
     settleUntil = juce::Time::getMillisecondCounter() + settleMs;
+    wake(); // it takes in what it loaded
 }
 
 void HostedPluginDevice::restoreState(const juce::MemoryBlock& state)
@@ -217,6 +235,7 @@ void HostedPluginDevice::restoreState(const juce::MemoryBlock& state)
     }
     settleUntil = juce::Time::getMillisecondCounter() + settleMs;
     stateDirty = false;
+    wake();
 }
 
 void HostedPluginDevice::stateChanged(const juce::ValueTree& state)
@@ -296,6 +315,14 @@ void HostedPluginDevice::prepare(double newSampleRate, int maxBlockSize)
     buffer.setSize(channels, maxBlockSize, false, true, false);
     midi.ensureSize(16384);
 
+    quietFor = silentFor = 0;
+    held.reset();
+    wake();
+    restAfter = -1;
+    if (clap == nullptr && kind() != DeviceKind::MidiEffect)
+        if (const double tail = instance->getTailLengthSeconds(); std::isfinite(tail) && tail < 3600.0) // else it never ends
+            restAfter = static_cast<std::int64_t>(std::max(tail, restAfterSeconds) * newSampleRate);
+
     // The document's values, before the first block.
     const int watching = watchCount.load(std::memory_order_acquire);
     for (int k = 0; k < watching; ++k)
@@ -312,7 +339,10 @@ void HostedPluginDevice::prepare(double newSampleRate, int maxBlockSize)
 void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) noexcept
 {
     const int n = io.numSamples;
-    blockTime = time;
+    blockTime.store(time);
+    bool something = stirred.exchange(false, std::memory_order_relaxed) || time.playing != wasPlaying || time.tempo != lastTempo;
+    wasPlaying = time.playing;
+    lastTempo = time.tempo;
 
     const auto allocationsBefore = rt::foreignAllocationsOnThisThread();
 
@@ -327,6 +357,7 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
         const float plain = p.plain();
         if (plain == sent[i].load(std::memory_order_relaxed))
             continue;
+        something = true;
         sent[i].store(plain, std::memory_order_relaxed);
         const float normalised = toNormalised(p.spec(), plain);
         const platform::ScopedPluginCall running(reportName.c_str());
@@ -337,6 +368,8 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
     // MIDI in.
     midi.clear();
     if (notesOff.exchange(false, std::memory_order_relaxed))
+    {
+        held.reset();
         for (int ch = 0; ch < 16; ++ch)
         {
             const std::uint8_t sustainOff[3]{static_cast<std::uint8_t>(0xb0 | ch), 64, 0};
@@ -344,6 +377,7 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
             midi.addEvent(sustainOff, 3, 0);
             midi.addEvent(allOff, 3, 0);
         }
+    }
     if (io.midiIn != nullptr)
     {
         const bool perNote = mpeOn.load(std::memory_order_relaxed);
@@ -362,8 +396,32 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
             }
             if (mts >= 0 && bytes[0] >= 0x80 && bytes[0] < 0xf0)
                 bytes[0] = static_cast<std::uint8_t>((bytes[0] & 0xf0) | mts); // its tuning's channel
+            if ((bytes[0] & 0xf0) == 0x90 && bytes[2] > 0)
+                held.set(noteIndex(bytes));
+            else if ((bytes[0] & 0xe0) == 0x80)
+                held.reset(noteIndex(bytes));
             midi.addEvent(bytes, e.size, juce::jlimit(0, n - 1, e.sampleOffset));
         }
+    }
+
+    // Nothing comes in: it may have nothing to do.
+    something = something || !midi.isEmpty();
+    if (!something && !mainIn.empty())
+        for (int c = 0; c < io.numChannels && !something; ++c)
+            something = !allZero(io.channels[c], n);
+    if (!something && !sideIn.empty() && io.sidechain != nullptr)
+        something = !allZero(io.sidechain[0], n) || !allZero(io.sidechain[1], n);
+    if (something)
+        quietFor = silentFor = 0;
+    else if (mayRest(time))
+    {
+        if (clap != nullptr)
+            clap->rested(n);
+        if (kind() != DeviceKind::MidiEffect)
+            for (int c = 0; c < io.numChannels; ++c)
+                juce::FloatVectorOperations::clear(io.channels[c], n);
+        restedBlocks.fetch_add(1, std::memory_order_relaxed);
+        return;
     }
 
     // Audio in: the chain's signal to its main input, the sidechain to its second.
@@ -397,6 +455,17 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
                                                   buffer.getReadPointer(mainOut[std::min(static_cast<std::size_t>(c), mainOut.size() - 1)]), n);
         }
 
+    if (!something)
+    {
+        quietFor += n;
+        bool silent = true;
+        if (kind() != DeviceKind::MidiEffect)
+            for (int c = 0; c < io.numChannels && silent; ++c)
+                silent = juce::FloatVectorOperations::findMaximum(io.channels[c], n) < silence &&
+                         juce::FloatVectorOperations::findMinimum(io.channels[c], n) > -silence;
+        silentFor = silent ? silentFor + n : 0;
+    }
+
     // MIDI out, to the next device.
     if (kind() == DeviceKind::MidiEffect && io.midiOut != nullptr)
         for (const auto meta : midi)
@@ -411,10 +480,21 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
         }
 }
 
+bool HostedPluginDevice::mayRest(const DeviceTimeInfo& time) const noexcept
+{
+    if (!restAllowed.load(std::memory_order_relaxed) || attended.load(std::memory_order_relaxed))
+        return false;
+    if (clap != nullptr)
+        return clap->mayRest(quietFor, silentFor > 0);
+    if (restAfter < 0 || silentFor < restAfter)
+        return false;
+    return kind() == DeviceKind::AudioEffect || (!time.playing && held.none());
+}
+
 juce::Optional<juce::AudioPlayHead::PositionInfo> HostedPluginDevice::getPosition() const
 {
     PositionInfo info;
-    const auto& t = blockTime;
+    const auto t = blockTime.load();
     info.setBpm(t.tempo);
     info.setTimeSignature(juce::AudioPlayHead::TimeSignature{t.timeSigNumerator, t.timeSigDenominator});
     info.setTimeInSamples(t.blockStartSample);
@@ -423,10 +503,19 @@ juce::Optional<juce::AudioPlayHead::PositionInfo> HostedPluginDevice::getPositio
     info.setPpqPositionOfLastBarStart(t.barStartBeat);
     info.setBarCount(t.barIndex);
     info.setIsPlaying(t.playing);
+    info.setIsRecording(t.recording);
+    info.setIsLooping(false); // clips loop, each on its own; the transport doesn't
     return info;
 }
 
 // --- What the plugin did ----------------------------------------------------------------------------------
+
+void HostedPluginDevice::announced() noexcept
+{
+    wake();
+    if (!rt::isAudioThread() && juce::MessageManager::existsAndIsCurrentThread() && onReport)
+        onReport();
+}
 
 void HostedPluginDevice::audioProcessorParameterChanged(juce::AudioProcessor*, int parameterIndex, float newValue)
 {
@@ -436,6 +525,7 @@ void HostedPluginDevice::audioProcessorParameterChanged(juce::AudioProcessor*, i
     reported[i].store(newValue, std::memory_order_relaxed);
     reportFlags[i].fetch_or(1, std::memory_order_release);
     anyReport.store(true, std::memory_order_release);
+    announced();
 }
 
 void HostedPluginDevice::audioProcessorParameterChangeGestureBegin(juce::AudioProcessor*, int parameterIndex)
@@ -444,6 +534,7 @@ void HostedPluginDevice::audioProcessorParameterChangeGestureBegin(juce::AudioPr
         return;
     reportFlags[static_cast<std::size_t>(parameterIndex)].fetch_or(2, std::memory_order_release);
     anyReport.store(true, std::memory_order_release);
+    announced();
 }
 
 void HostedPluginDevice::audioProcessorParameterChangeGestureEnd(juce::AudioProcessor*, int parameterIndex)
@@ -452,6 +543,7 @@ void HostedPluginDevice::audioProcessorParameterChangeGestureEnd(juce::AudioProc
         return;
     reportFlags[static_cast<std::size_t>(parameterIndex)].fetch_or(4, std::memory_order_release);
     anyReport.store(true, std::memory_order_release);
+    announced();
 }
 
 void HostedPluginDevice::audioProcessorChanged(juce::AudioProcessor*, const juce::AudioProcessorListener::ChangeDetails& details)
@@ -462,6 +554,7 @@ void HostedPluginDevice::audioProcessorChanged(juce::AudioProcessor*, const juce
         infoDirty.store(true);
     if (details.nonParameterStateChanged || details.programChanged)
         stateDirty.store(true);
+    announced();
 }
 
 void HostedPluginDevice::takeReports(std::vector<Report>& out)

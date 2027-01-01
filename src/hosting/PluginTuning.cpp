@@ -4,13 +4,15 @@
 #include "engine/TrackProcessor.h"
 #include "hosting/PluginHost.h"
 
+#include <algorithm>
+
 namespace lattice::hosting
 {
 
 namespace
 {
-/** How often an absent master is looked for again, in ticks (30 a second). */
-constexpr int retryTicks = 60;
+/** How often an absent master is looked for again. */
+constexpr int retryMs = 2000;
 
 /** The track a device is on (inside racks too), or an invalid tree if it isn't in the set. */
 juce::ValueTree trackOf(juce::ValueTree node)
@@ -23,19 +25,13 @@ juce::ValueTree trackOf(juce::ValueTree node)
 
 PluginTuning::PluginTuning(SessionController& s, PluginHost& p, mts::Master& m) : session(s), plugins(p), master(m)
 {
-    startTimerHz(30);
+    plugins.onTick = [this] { update(); };
+    startTimer(retryMs);
 }
 
 PluginTuning::~PluginTuning()
 {
-    stopTimer();
-}
-
-void PluginTuning::timerCallback()
-{
-    if (++ticks % retryTicks == 0)
-        master.retry();
-    update();
+    plugins.onTick = nullptr;
 }
 
 mts::Tuning PluginTuning::tuningOf(const TrackTuning& tuning)
@@ -54,23 +50,20 @@ mts::Tuning PluginTuning::tuningOf(const TrackTuning& tuning)
 void PluginTuning::update()
 {
     // The plugin instruments in the set, by track.
-    std::vector<std::pair<HostedPluginDevice*, std::int64_t>> players;
-    std::vector<HostedPluginDevice*> others;
+    players.clear();
     plugins.forEachLive([&](HostedPluginDevice& device, const juce::ValueTree& node) {
         const auto track = trackOf(node);
         if (device.kind() == DeviceKind::Instrument && track.isValid())
             players.emplace_back(&device, LiveSet::idOf(track));
         else
-            others.push_back(&device);
+            device.setMtsChannel(-1);
     });
-    for (auto* d : others)
-        d->setMtsChannel(-1);
     if (players.empty())
         return;
 
     // Each track's tuning, worked out again only if something it depends on changed.
-    std::vector<std::int64_t> order;
-    std::vector<mts::Tuning> tunings;
+    bool changed = false;
+    order.clear();
     for (const auto& [device, trackId] : players)
     {
         if (std::find(order.begin(), order.end(), trackId) != order.end())
@@ -80,20 +73,30 @@ void PluginTuning::update()
             continue;
         const auto& tuning = processor->tuning();
         auto& cached = tracks[trackId];
-        const void* table = tuning.getTuning().get();
+        const auto& table = tuning.getTuning();
         const int offset = tuning.getNoteOffset(), policy = static_cast<int>(tuning.getHighNotePolicy());
         const double rate = tuning.getSampleRate();
         if (cached.table != table || cached.offset != offset || cached.policy != policy || cached.sampleRate != rate)
+        {
             cached = {table, offset, policy, rate, tuningOf(tuning)};
+            changed = true;
+        }
         order.push_back(trackId);
-        tunings.push_back(cached.tuning);
     }
-    std::erase_if(tracks, [&](const auto& t) { return std::find(order.begin(), order.end(), t.first) == order.end(); });
 
     // Sent even while it isn't the master, so it has them when it becomes one; the channels only
     // matter while it is.
-    const auto channels = master.send(tunings);
-    const bool active = master.status() == mts::Master::Status::active;
+    if (changed || order != sentOrder || master.status() != sentStatus)
+    {
+        std::erase_if(tracks, [&](const auto& t) { return std::find(order.begin(), order.end(), t.first) == order.end(); });
+        tunings.clear();
+        for (const auto trackId : order)
+            tunings.push_back(tracks[trackId].tuning);
+        channels = master.send(tunings);
+        sentOrder = order;
+        sentStatus = master.status();
+    }
+    const bool active = sentStatus == mts::Master::Status::active;
     for (const auto& [device, trackId] : players)
     {
         const auto it = std::find(order.begin(), order.end(), trackId);

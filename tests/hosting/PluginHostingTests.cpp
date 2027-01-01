@@ -22,7 +22,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <thread>
 
 using namespace lattice;
 using namespace lattice::hosting;
@@ -779,4 +782,291 @@ TEST_CASE("A VST3 plugin's presets save and load as .vstpreset files, as one und
     const auto clap = f.insert(clapPlugin("Lattice Test Sidechain"));
     f.load();
     CHECK_FALSE(f.host.takesVstPresets(clap));
+}
+
+// --- Rest, calm and what's kept (docs/10-review-follow-ups.md, B1-B3) ---------------------------------------------
+
+namespace
+{
+/** What a device plays over `samples`: bursts of notes and of input sound, with long gaps, at odd
+    places. The same every time. */
+std::vector<float> runBursts(HostedPluginDevice& device, int samples, bool playing = false)
+{
+    constexpr int block = 64;
+    std::vector<float> out;
+    std::vector<float> left(block), right(block), side(block);
+    std::vector<TimedMidi> inStore(64), outStore(64);
+    juce::Random random(6);
+    int noteUntil = -1, soundUntil = -1, sideUntil = -1, key = 60;
+    for (int done = 0; done < samples; done += block)
+    {
+        MidiBlock in{inStore.data(), static_cast<int>(inStore.size()), 0, 0};
+        MidiBlock outBlock{outStore.data(), static_cast<int>(outStore.size()), 0, 0};
+        if (noteUntil < 0 && random.nextInt(60) == 0)
+        {
+            key = 48 + random.nextInt(24);
+            auto on = midi(0x90, static_cast<std::uint8_t>(key), 100);
+            on.sampleOffset = random.nextInt(block);
+            in.add(on);
+            noteUntil = done + random.nextInt(4000);
+        }
+        else if (noteUntil >= 0 && done >= noteUntil)
+        {
+            in.add(midi(0x80, static_cast<std::uint8_t>(key), 0));
+            noteUntil = -1;
+        }
+        if (random.nextInt(80) == 0)
+            soundUntil = done + random.nextInt(3000);
+        if (random.nextInt(80) == 0)
+            sideUntil = done + random.nextInt(3000);
+        for (int i = 0; i < block; ++i)
+        {
+            const auto k = static_cast<std::size_t>(i);
+            left[k] = done < soundUntil ? random.nextFloat() - 0.5f : 0.0f;
+            right[k] = -left[k];
+            side[k] = done < sideUntil ? 0.25f : 0.0f;
+        }
+        float* channels[2]{left.data(), right.data()};
+        const float* sides[2]{side.data(), side.data()};
+        DeviceBuffers io;
+        io.channels = channels;
+        io.numSamples = block;
+        io.midiIn = &in;
+        io.midiOut = &outBlock;
+        io.sidechain = sides;
+        DeviceTimeInfo time;
+        time.playing = playing;
+        {
+            const rt::ScopedAudioThread audio;
+            device.processInChain(io, time);
+        }
+        out.insert(out.end(), left.begin(), left.end());
+        for (const auto& e : outBlock) // a MIDI effect's notes count as what it plays
+            out.push_back(static_cast<float>(e.bytes[0] * 1000 + e.bytes[1]) + static_cast<float>(e.sampleOffset) / 64.0f);
+    }
+    return out;
+}
+} // namespace
+
+TEST_CASE("A plugin with nothing to do isn't called, and sounds exactly the same", "[hosting][plugins][rest]")
+{
+    const juce::String name = GENERATE("Lattice Test Plugin", "Lattice Test Clap Arp", "Lattice Test Latency", "Lattice Test Sidechain");
+    INFO(name);
+    const auto play = [&](bool mayRest) {
+        auto device = hostedAlone(name);
+        device->setRestAllowed(mayRest);
+        auto out = runBursts(*device, 1 << 19);
+        const auto blocks = static_cast<std::uint64_t>((1 << 19) / 64);
+        INFO(device->blocksRested() << " of " << blocks << " blocks rested");
+        if (mayRest)
+            CHECK(device->blocksRested() > blocks / 20);
+        else
+            CHECK(device->blocksRested() == 0);
+        return out;
+    };
+    CHECK(play(true) == play(false));
+}
+
+TEST_CASE("What wakes a resting plugin", "[hosting][plugins][rest]")
+{
+    auto device = hostedAlone("Lattice Test Plugin");
+    runAlone(*device, 256);
+    const auto restsIn = [&](const std::vector<TimedMidi>& events = {}) {
+        const auto before = device->blocksRested();
+        runAlone(*device, 64, events);
+        return device->blocksRested() == before + 1;
+    };
+    REQUIRE(restsIn());
+
+    SECTION("An event")
+    {
+        CHECK_FALSE(restsIn({midi(0xb0, 7, 100)}));
+        CHECK(restsIn());
+    }
+    SECTION("A value from the document: the plugin has it at once")
+    {
+        const int level = device->parameterIndex("p10");
+        const juce::var value(0.75);
+        device->applyDocumentValue(level, &value);
+        CHECK_FALSE(restsIn());
+        CHECK(restsIn());
+        runAlone(*device, 64, {midi(0x90, 69, 127)});
+        const auto out = runAlone(*device, 1024);
+        CHECK(*std::max_element(out.begin(), out.end()) == Catch::Approx(0.75f).margin(0.01f));
+    }
+    SECTION("The plugin asks to be processed")
+    {
+        auto& clap = dynamic_cast<ClapPluginInstance&>(device->plugin());
+        clap.hostForTests()->request_process(clap.hostForTests());
+        CHECK_FALSE(restsIn());
+        CHECK(restsIn());
+    }
+    SECTION("Its window is open")
+    {
+        device->setAttended(true);
+        CHECK_FALSE(restsIn());
+        CHECK_FALSE(restsIn());
+        device->setAttended(false);
+        CHECK(restsIn());
+    }
+    SECTION("The transport starts")
+    {
+        const auto before = device->blocksRested();
+        runBursts(*device, 64, true); // one block; its first has no note
+        CHECK(device->blocksRested() == before);
+    }
+}
+
+TEST_CASE("A VST3 plugin rests after ten seconds of silence, with the transport stopped", "[hosting][plugins][rest]")
+{
+    const auto description = vst3Plugin().description;
+    juce::AudioPluginFormatManager formats;
+    formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
+    juce::String error;
+    auto plugin = formats.createPluginInstance(description, 48000.0, 64, error);
+    INFO(error);
+    REQUIRE(plugin != nullptr);
+    HostedPluginDevice device(1, pluginTypes::instrument, std::move(plugin));
+    device.prepareDevice(48000.0, 64);
+
+    constexpr int tenSeconds = static_cast<int>(HostedPluginDevice::restAfterSeconds * 48000.0);
+    runAlone(device, tenSeconds + 128);
+    CHECK(device.blocksRested() > 0);
+    // A note wakes it, and it plays on for as long as it's held, however long that is.
+    const auto before = device.blocksRested();
+    runAlone(device, 64, {midi(0x90, 69, 127)});
+    const auto out = runAlone(device, tenSeconds + 6400);
+    CHECK(device.blocksRested() == before);
+    CHECK(*std::max_element(out.end() - 1024, out.end()) > 0.1f);
+}
+
+TEST_CASE("The plugin tick calms down when nothing happens, and wakes", "[hosting][plugins][calm]")
+{
+    Fixture f;
+    CHECK(f.host.ticksPerSecond() == 0);
+    const auto device = f.insert(clapPlugin("Lattice Test Plugin"));
+    f.load();
+    CHECK(f.host.ticksPerSecond() == PluginHost::tickHz);
+    REQUIRE(pumpUntil([&] { return f.host.ticksPerSecond() == PluginHost::calmHz; }, 10.0));
+
+    SECTION("An edit wakes it")
+    {
+        f.session.beginEdit("Level");
+        f.set().setDeviceParameter(device, "p10", 0.5);
+        addClip(f.set(), 0, 0, 4.0, {});
+        f.session.flush();
+        CHECK(f.host.ticksPerSecond() == PluginHost::tickHz);
+    }
+    SECTION("The plugin asking for something wakes it, from any thread")
+    {
+        auto& clap = dynamic_cast<ClapPluginInstance&>(f.live(device)->plugin());
+        std::thread([&] { clap.hostForTests()->request_callback(clap.hostForTests()); }).join();
+        CHECK(pumpUntil([&] { return f.host.ticksPerSecond() == PluginHost::tickHz; }, 1.0));
+    }
+    SECTION("It stops with the last plugin")
+    {
+        f.session.beginEdit("Remove");
+        f.set().removeDevice(device);
+        f.session.flush();
+        f.render(4096); // the engine lets go of it
+        REQUIRE(f.live(device) == nullptr);
+        CHECK(pumpUntil([&] { return f.host.ticksPerSecond() == 0; }, 2.0));
+    }
+}
+
+TEST_CASE("Nothing is kept about a plugin device that's gone", "[hosting][plugins][leaks]")
+{
+    Fixture f;
+    const auto atStart = f.host.entriesKept();
+    REQUIRE(atStart == 0);
+
+    SECTION("Its pages changed a thousand times")
+    {
+        const auto device = f.insert(clapPlugin("Lattice Test Plugin"));
+        f.load();
+        REQUIRE(f.host.describe(device) != nullptr);
+        const auto entries = f.host.entriesKept();
+        int version = f.host.descriptionVersion(device);
+        for (int i = 0; i < 1000; ++i)
+        {
+            if (i % 2 == 0)
+                f.host.removeFromPages(device, "p20");
+            else
+                f.host.addToPages(device, "p20");
+            REQUIRE(f.host.describe(device)->numParameters() == (i % 2 == 0 ? 1 : 2));
+            REQUIRE(f.host.descriptionVersion(device) == ++version);
+        }
+        CHECK(f.host.entriesKept() == entries);
+        f.host.setConfiguring(LiveSet::idOf(device), true);
+        f.session.beginEdit("Remove");
+        f.set().removeDevice(device);
+        f.session.flush();
+        f.render(4096);
+        CHECK(f.host.entriesKept() == atStart);
+    }
+    SECTION("It was never installed")
+    {
+        auto gone = clapPlugin("Lattice Test Plugin");
+        gone.description.fileOrIdentifier = testClap.getSiblingFile("Not There.clap").getFullPathName();
+        const auto device = f.insert(gone);
+        f.load();
+        CHECK(f.host.statusOf(device).state == PluginStatus::State::missing);
+        CHECK(f.host.entriesKept() > atStart);
+        f.session.beginEdit("Remove");
+        f.set().removeDevice(device);
+        f.session.flush();
+        f.render(4096);
+        CHECK(f.host.entriesKept() == atStart);
+    }
+    SECTION("It went before it loaded")
+    {
+        const auto device = f.insert(clapPlugin("Lattice Test Plugin"));
+        CHECK(f.host.loadsWaiting() == 1);
+        f.session.beginEdit("Remove");
+        f.set().removeDevice(device);
+        f.session.flush();
+        f.render(4096);
+        CHECK(f.host.entriesKept() == atStart);
+    }
+}
+
+TEST_CASE("A plugin can ask for the time from any thread, and hears of recording", "[hosting][plugins]")
+{
+    auto device = hostedAlone("Lattice Test Plugin");
+    auto* head = device->plugin().getPlayHead();
+    REQUIRE(head != nullptr);
+    std::atomic<bool> stop{false};
+    std::atomic<int> torn{0}, reads{0};
+    std::thread window([&] { // as a plugin's window would
+        while (!stop)
+        {
+            const auto p = head->getPosition();
+            const auto sample = static_cast<double>(p->getTimeInSamples().orFallback(0));
+            if (p->getBpm().orFallback(0.0) != 100.0 + sample || p->getPpqPosition().orFallback(0.0) != sample)
+                if (sample != 0.0)
+                    ++torn;
+            ++reads;
+        }
+    });
+    std::vector<float> left(64), right(64);
+    float* channels[2]{left.data(), right.data()};
+    DeviceBuffers io;
+    io.channels = channels;
+    io.numSamples = 64;
+    DeviceTimeInfo time;
+    for (int i = 1; i < 20000 || reads < 1000; ++i)
+    {
+        time.blockStartSample = i;
+        time.tempo = 100.0 + i;
+        time.beatAtStart = i;
+        time.playing = time.recording = true;
+        const rt::ScopedAudioThread audio;
+        device->processInChain(io, time);
+    }
+    stop = true;
+    window.join();
+    CHECK(torn == 0);
+    CHECK(head->getPosition()->getIsPlaying());
+    CHECK(head->getPosition()->getIsRecording());
+    CHECK_FALSE(head->getPosition()->getIsLooping());
 }

@@ -28,6 +28,7 @@ public:
     void close(std::int64_t deviceId);
     void closeAll();
     bool isOpen(std::int64_t deviceId) const { return windows.contains(deviceId); }
+    bool anyOpen() const noexcept { return !windows.empty(); }
     /** The window of a device, if open (tests, screenshots). */
     juce::DocumentWindow* windowFor(std::int64_t deviceId) const;
 

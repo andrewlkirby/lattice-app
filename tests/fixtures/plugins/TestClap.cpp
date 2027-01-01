@@ -424,6 +424,7 @@ const clap_plugin_state_t stateExt{stateSave, stateLoad};
 // --- Latency --------------------------------------------------------------------------------------
 std::uint32_t latencyGet(const clap_plugin_t* p) { return static_cast<std::uint32_t>(self(p).activeLatency); }
 const clap_plugin_latency_t latencyExt{latencyGet};
+const clap_plugin_tail_t tailExt{latencyGet}; // what's in it when its input stops
 
 // --- The window (the synth's): nothing in it, at a fixed size -------------------------------------
 #if defined(_WIN32)
@@ -693,10 +694,14 @@ clap_process_status pluginProcess(const clap_plugin_t* p, const clap_process_t* 
                     v.phase -= std::floor(v.phase);
                 }
             }
-        return CLAP_PROCESS_CONTINUE;
+        for (const auto& channel : s.voices)
+            for (const auto& v : channel)
+                if (v.on)
+                    return CLAP_PROCESS_CONTINUE;
+        return CLAP_PROCESS_SLEEP; // until the next note
     }
     case Kind::arp:
-        return CLAP_PROCESS_CONTINUE;
+        return CLAP_PROCESS_SLEEP;
     case Kind::latency:
     {
         const auto size = s.ring[0].size();
@@ -713,7 +718,7 @@ clap_process_status pluginProcess(const clap_plugin_t* p, const clap_process_t* 
             }
         }
         s.ringPos = (s.ringPos + n) % size;
-        return CLAP_PROCESS_CONTINUE;
+        return CLAP_PROCESS_TAIL;
     }
     case Kind::sidechain:
         for (int c = 0; c < 2; ++c)
@@ -724,7 +729,7 @@ clap_process_status pluginProcess(const clap_plugin_t* p, const clap_process_t* 
             for (std::uint32_t i = 0; i < n; ++i)
                 y[i] = x[i] + side[i];
         }
-        return CLAP_PROCESS_CONTINUE;
+        return CLAP_PROCESS_CONTINUE_IF_NOT_QUIET;
     case Kind::allocator:
     {
         auto garbage = std::make_unique<std::vector<float>>(64); // on the audio thread, on purpose
@@ -751,6 +756,8 @@ const void* pluginExtension(const clap_plugin_t* p, const char* id)
         return &stateExt;
     if (std::strcmp(id, CLAP_EXT_LATENCY) == 0 && kind == Kind::latency)
         return &latencyExt;
+    if (std::strcmp(id, CLAP_EXT_TAIL) == 0 && kind == Kind::latency)
+        return &tailExt;
     if (std::strcmp(id, CLAP_EXT_GUI) == 0 && kind == Kind::synth)
         return &guiExt;
     return nullptr;

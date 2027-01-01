@@ -34,7 +34,7 @@ public:
 
     /** A device in the set as editors describe it: its type's spec-only instance, or for a device
         whose parameters are its own (a plugin's, docs/07-m6-plugins-external.md, 6b) what the
-        describer says. Lives as long as this (or the describer). */
+        describer says (which lasts until it's asked about the device again: copy what's to be kept). */
     const StudioDevice* forDevice(const juce::ValueTree& device)
     {
         if (describer)

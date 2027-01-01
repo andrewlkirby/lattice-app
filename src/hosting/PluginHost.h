@@ -27,6 +27,7 @@ namespace lattice::hosting
 
 class PluginLibrary;
 class PluginWindows;
+class ClapPluginInstance;
 
 /** Where a plugin device is. */
 struct PluginStatus
@@ -67,8 +68,17 @@ struct PluginStatus
     Latency: a change a plugin reports reaches delay compensation (the chain is published again);
     a CLAP plugin that asks for a restart is prepared again in a new device, keeping its state.
 
+    One tick does all this, for every plugin: tickHz times a second while plugins load, play or
+    change, or a window is open, and calmHz once nothing has happened for calmAfterMs (idle CPU,
+    charter); the engine's activity, a new snapshot or a plugin asking for something wakes it. None
+    without plugins.
+
     Message thread. */
-class PluginHost final : public DeviceSource, public juce::ChangeBroadcaster, private juce::Timer, private juce::ChangeListener
+class PluginHost final : public DeviceSource,
+                         public juce::ChangeBroadcaster,
+                         private juce::Timer,
+                         private juce::ChangeListener,
+                         private juce::AsyncUpdater
 {
 public:
     /** `library`: where installed plugins are found when a saved one moved (null: as saved). */
@@ -76,6 +86,8 @@ public:
     ~PluginHost() override;
 
     static constexpr int defaultPageParameters = 64;
+    static constexpr int tickHz = 30, calmHz = 4;
+    static constexpr juce::uint32 calmAfterMs = 1000;
 
     // --- Putting plugins on tracks --------------------------------------------------------------------
     /** The device type a plugin goes on a track as. */
@@ -91,8 +103,11 @@ public:
     // --- What the UI and controllers see ----------------------------------------------------------------
     PluginStatus statusOf(const juce::ValueTree& device) const;
     /** The device as the UI describes it: its pages' parameters, as the live plugin describes them
-        (no parameters while it isn't loaded). Lives as long as the host. */
+        (no parameters while it isn't loaded). Lives until the next call for the same device, or the
+        plugin goes: copy what's to be kept. */
     const StudioDevice* describe(const juce::ValueTree& device);
+    /** A number that changes when describe() has something new to say about the device. */
+    int descriptionVersion(const juce::ValueTree& device);
     /** Every parameter the live plugin has (for adding to its pages), or empty. */
     std::vector<ParameterSpec> allParameters(const juce::ValueTree& device);
     HostedPluginDevice* liveDevice(std::int64_t deviceId) const;
@@ -132,6 +147,16 @@ public:
     /** What the timer does (tests without a message loop call it): loads the next plugin, takes
         what plugins did into the document, writes state that settled. */
     void idle();
+    /** How often idle() runs now (0: it doesn't). */
+    int ticksPerSecond() const noexcept { return isTimerRunning() ? (calm ? calmHz : tickHz) : 0; }
+    /** Called at the end of each tick while plugins are live (PluginTuning). */
+    std::function<void()> onTick;
+    /** Tests: how many things are kept about devices (none for devices that are gone). */
+    std::size_t entriesKept() const noexcept
+    {
+        return queue.size() + waiting.size() + ready.size() + failures.size() + live.size() + restarting.size() + configuring.size() +
+               newDevices.size() + described.size();
+    }
     /** Tests: loads every plugin waiting, and builds their chains. */
     void finishLoading();
     /** Tries again the plugins that weren't installed (a scan found plugins). */
@@ -167,6 +192,7 @@ private:
     struct Live
     {
         HostedPluginDevice* device = nullptr;
+        ClapPluginInstance* clap = nullptr; // its plugin, if it's one
         juce::uint32 changedAt = 0; // when its state last changed, unwritten (0: written)
         juce::ValueTree node;       // its node (kept when it leaves the set: undo can bring it back)
         std::set<int> gestures;     // parameters in a gesture from the plugin
@@ -174,15 +200,18 @@ private:
     };
 
     void timerCallback() override { idle(); }
+    void handleAsyncUpdate() override { wakeUp(); } // the engine's activity
     void changeListenerCallback(juce::ChangeBroadcaster*) override;
     void loadNext();
     std::optional<juce::PluginDescription> installed(const juce::PluginDescription& saved) const;
     void prepareBuses(juce::AudioPluginInstance& instance, const juce::String& typeId) const;
-    void takeChanges(std::int64_t id, Live& live);
+    bool takeChanges(std::int64_t id, Live& live);
     void capture(std::int64_t id, Live& live);
     void configureNew(std::int64_t id);
     void restart(std::int64_t id);
     void wakeUp();
+    std::unique_ptr<StudioDevice> standIn(std::int64_t id, const juce::String& type, PluginStandIn::Why why, const juce::String& message = {});
+    void forget(std::int64_t id);
     juce::StringArray pagesOf(const juce::ValueTree& device) const;
     void setPages(juce::ValueTree device, const juce::StringArray& pages, juce::UndoManager* undo);
     static juce::String identityOf(const juce::PluginDescription& d) { return d.createIdentifierString(); }
@@ -203,15 +232,18 @@ private:
     {
         const HostedPluginDevice* device = nullptr;
         juce::String pages;
-        int revision = 0;
-        const StudioDevice* spec = nullptr;
+        int version = 0;
+        std::unique_ptr<StudioDevice> spec;
     };
-    std::map<std::int64_t, Described> described;
-    std::vector<std::unique_ptr<StudioDevice>> specs; // every description handed out (callers keep pointers)
-    std::unique_ptr<StudioDevice> noParameters[3];    // instrument, effect, MIDI effect
-    std::map<std::int64_t, int> revisions;             // parameter names changed
+    std::map<std::int64_t, Described> described;   // live devices, as last described
+    int lastVersion = 0;
+    std::unique_ptr<StudioDevice> noParameters[3]; // instrument, effect, MIDI effect
 
     std::vector<HostedPluginDevice::Report> reports; // scratch
+    std::vector<std::int64_t> tickIds;               // scratch
+    bool calm = false;
+    juce::uint32 busyAt = 0;
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true); // stand-ins may outlive this
 
     JUCE_DECLARE_NON_COPYABLE(PluginHost)
 };

@@ -40,12 +40,17 @@ struct ClapHostContext;
     - Latency is read when activated. A plugin that wants to change it, or its ports, while active
       asks for a restart: onRestartRequested is called, and the owner deactivates it and prepares it
       again (releaseResources() and prepareToPlay()) when it's safe to.
+    - What the plugin asks for waits for idle(), which the owner calls regularly (PluginHost: one
+      tick for every plugin); onRequest says when there's something, so the owner may call it less
+      often while nothing happens.
+    - It can rest (mayRest()): a plugin that said it has nothing to do isn't called again until
+      something comes.
     - Timers, fd callbacks (Linux), thread checks and logging are provided; the plugin's window is a
       ClapEditor.
 
     Threads: as CLAP says. Construction, prepareToPlay(), releaseResources(), state, the editor and
     text conversion on the message thread; processBlock() on the audio thread. */
-class ClapPluginInstance final : public juce::AudioPluginInstance, private juce::Timer
+class ClapPluginInstance final : public juce::AudioPluginInstance, private juce::AsyncUpdater
 {
 public:
     /** The plugin a description names (its file and CLAP id), created and initialised. Null with
@@ -65,12 +70,25 @@ public:
     std::function<void()> onRestartRequested;
     /** Message thread: the plugin's window asked to be closed (it was closed from inside). */
     std::function<void()> onEditorClosed;
+    /** Message thread: the plugin asked for something (idle() does it), from any thread but the
+        audio thread (waking the message thread from there could block). */
+    std::function<void()> onRequest;
 
     const clap_plugin_t* clapPlugin() const noexcept { return plugin; }
+    /** The host as the plugin sees it, for tests to ask of it what a plugin would. */
+    const clap_host_t* hostForTests() const noexcept;
 
-    /** Message thread: what the plugin asked for since the last call (timers do this 30 times a
-        second; tests without a message loop call it themselves). */
-    void idle();
+    /** Message thread: does what the plugin asked for since the last call. Whether it asked for
+        anything. */
+    bool idle();
+
+    /** Audio thread: whether the next block needs no process() call, given that it has no events and
+        silent input. By what the plugin returned last: asleep; or its tail has run out after
+        `quietSamples` of that; or it goes on only until its output is silent, as it was
+        (`outputSilent`). Never while a parameter change waits or the plugin asked to be processed. */
+    bool mayRest(std::int64_t quietSamples, bool outputSilent) const noexcept LATTICE_NONBLOCKING;
+    /** Audio thread: a block went by without a process() call. */
+    void rested(int numSamples) noexcept LATTICE_NONBLOCKING { steadyTime += numSamples; }
 
     /** A member channel's pitch bend range either way, in semitones (MPE's default). */
     static constexpr double perNoteSemitones = 48.0;
@@ -118,7 +136,7 @@ private:
     void readParameters();
     void refreshParameterInfo();
     void deactivate();
-    void timerCallback() override;
+    void handleAsyncUpdate() override;
 
     /** A parameter's change for the plugin (any thread). */
     void queueValue(int index, double plainValue) noexcept LATTICE_NONBLOCKING;
@@ -129,7 +147,7 @@ private:
     void addParameterChanges(Events& in) noexcept LATTICE_NONBLOCKING;
     void addMidi(Events& in, const juce::MidiBuffer& midi, int numSamples) noexcept LATTICE_NONBLOCKING;
     void readOutput(const Events& out, juce::MidiBuffer& midi) noexcept LATTICE_NONBLOCKING;
-    void deliverReports();
+    bool deliverReports();
 
     std::shared_ptr<ClapLibrary> library;
     std::unique_ptr<ClapHostContext> host;
@@ -166,6 +184,8 @@ private:
     std::atomic<bool> active{false};
     std::atomic<bool> processing{false};
     std::int64_t steadyTime = 0;
+    clap_process_status lastStatus = CLAP_PROCESS_CONTINUE; // audio thread
+    std::uint32_t tailSamples = 0;                          // the same: at CLAP_PROCESS_TAIL
     std::vector<clap_audio_buffer_t> inputBuffers, outputBuffers;
     std::vector<std::vector<float*>> inputPointers, outputPointers;
     std::vector<int> inputChannels, outputChannels; // per port

@@ -122,6 +122,7 @@ struct DeviceTimeInfo
     double barStartBeat = 0.0; // where the bar at beatAtStart began
     int barIndex = 0;          // that bar, from 0
     bool playing = false;
+    bool recording = false; // the session records: a clip is recorded, or overdub is on
     const SidechainLookup* sidechains = nullptr; // the engine's; null outside it
     int sidechainOffset = 0;                     // where this block starts in the sources' buffers
 

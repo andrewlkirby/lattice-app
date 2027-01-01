@@ -59,8 +59,17 @@ public:
     {
     }
 
+    ~PluginStandIn() override
+    {
+        if (onGoing)
+            onGoing();
+    }
+
     Why why() const noexcept { return reason; }
     const juce::String& message() const noexcept { return text; }
+
+    /** Called (message thread) as it goes: the plugin takes its place, or the device is gone. */
+    std::function<void()> onGoing;
 
 protected:
     void prepare(double, int) override {}

@@ -54,10 +54,17 @@ PluginHost::PluginHost(SessionController& s, PluginLibrary* l) : session(s), lib
 {
     addHostedFormats(formatManager);
     pluginWindows = std::make_unique<PluginWindows>();
-    pluginWindows->onChange = [this] { sendChangeMessage(); };
+    pluginWindows->onChange = [this] {
+        for (auto& [id, plugin] : live)
+            plugin.device->setAttended(pluginWindows->isOpen(id));
+        wakeUp();
+        sendChangeMessage();
+    };
     for (const auto* type : {pluginTypes::instrument, pluginTypes::audioEffect, pluginTypes::midiEffect})
         noParameters[kindIndex(type)] = std::make_unique<PluginSpecDevice>(type, "Plugin", std::vector<ParameterSpec>{});
     session.snapshots().setDeviceSource(this);
+    session.snapshots().onPublished = [this] { wakeUp(); };
+    session.audioEngine().addActivityListener(this);
     session.set().onFlushDeviceState = [this] { captureAll(); };
     if (library != nullptr)
         library->addChangeListener(this);
@@ -65,7 +72,10 @@ PluginHost::PluginHost(SessionController& s, PluginLibrary* l) : session(s), lib
 
 PluginHost::~PluginHost()
 {
-    stopTimer();
+    alive.reset();
+    session.audioEngine().removeActivityListener(this);
+    session.snapshots().onPublished = nullptr;
+    cancelPendingUpdate();
     if (library != nullptr)
         library->removeChangeListener(this);
     pluginWindows->closeAll();
@@ -74,12 +84,15 @@ PluginHost::~PluginHost()
     {
         l.device->onGoing = nullptr;
         l.device->keepPlugin = nullptr;
-        if (auto* clap = dynamic_cast<ClapPluginInstance*>(&l.device->plugin()))
+        l.device->onReport = nullptr;
+        if (l.clap != nullptr)
         {
-            clap->onRestartRequested = nullptr;
-            clap->onEditorClosed = nullptr;
+            l.clap->onRestartRequested = nullptr;
+            l.clap->onEditorClosed = nullptr;
+            l.clap->onRequest = nullptr;
         }
     }
+    stopTimer(); // after the windows closed, which wakes it
     session.set().onFlushDeviceState = nullptr;
     session.snapshots().setDeviceSource(nullptr);
 }
@@ -138,7 +151,7 @@ std::unique_ptr<StudioDevice> PluginHost::create(const juce::ValueTree& node, co
     const auto id = LiveSet::idOf(node);
     const auto plugin = pluginOf(node);
     if (!plugin)
-        return std::make_unique<PluginStandIn>(type, PluginStandIn::Why::missing, "This device doesn't say which plugin it is");
+        return standIn(id, type, PluginStandIn::Why::missing, "This device doesn't say which plugin it is");
     const auto identity = identityOf(plugin->description);
 
     // The same device on another chain still (a move): its state as it is now, for the new one.
@@ -166,17 +179,25 @@ std::unique_ptr<StudioDevice> PluginHost::create(const juce::ValueTree& node, co
             pluginWindows->close(id);
             capture(id, at->second); // into its node, even if it's out of the set now (undo keeps it)
             live.erase(at);
+            described.erase(id);
+            if (!session.set().deviceById(id).isValid())
+                forget(id);
             sendChangeMessage();
         };
-        if (auto* clap = dynamic_cast<ClapPluginInstance*>(&raw->plugin()))
+        raw->onReport = [this] { wakeUp(); };
+        auto* clap = dynamic_cast<ClapPluginInstance*>(&raw->plugin());
+        if (clap != nullptr)
         {
+            clap->onRequest = [this] { wakeUp(); };
             clap->onRestartRequested = [this, id] { restart(id); };
             clap->onEditorClosed = [this, id] { pluginWindows->close(id); };
         }
         Live l;
         l.device = raw;
+        l.clap = clap;
         l.node = node;
         live[id] = std::move(l);
+        described.erase(id); // it was the device before's
         failures.erase(id);
         if (!node.getChildWithName(ids::deviceState).hasProperty(pluginTypes::configured))
             newDevices.insert(id);
@@ -186,7 +207,7 @@ std::unique_ptr<StudioDevice> PluginHost::create(const juce::ValueTree& node, co
     }
 
     if (const auto it = failures.find(id); it != failures.end() && it->second.identity == identity)
-        return std::make_unique<PluginStandIn>(type, it->second.why, it->second.message);
+        return standIn(id, type, it->second.why, it->second.message);
 
     if (!restarting.contains(id) && !waiting.contains(id))
     {
@@ -194,7 +215,33 @@ std::unique_ptr<StudioDevice> PluginHost::create(const juce::ValueTree& node, co
         queue.push_back(id);
         wakeUp();
     }
-    return std::make_unique<PluginStandIn>(type, PluginStandIn::Why::loading);
+    return standIn(id, type, PluginStandIn::Why::loading);
+}
+
+std::unique_ptr<StudioDevice> PluginHost::standIn(std::int64_t id, const juce::String& type, PluginStandIn::Why why, const juce::String& message)
+{
+    auto device = std::make_unique<PluginStandIn>(type, why, message);
+    device->onGoing = [this, id, token = std::weak_ptr<bool>(alive)] {
+        if (!token.expired() && !session.set().deviceById(id).isValid())
+            forget(id); // gone before its plugin came, or without one
+    };
+    return device;
+}
+
+/** Nothing is kept about a device that isn't in the set: undo can bring it back, and then it loads
+    as it would from a saved set. */
+void PluginHost::forget(std::int64_t id)
+{
+    std::erase(queue, id);
+    waiting.erase(id);
+    failures.erase(id);
+    configuring.erase(id);
+    newDevices.erase(id);
+    if (const auto it = ready.find(id); it != ready.end())
+    {
+        const auto unused = std::move(it->second.instance); // destroyed once it's out of the map
+        ready.erase(it);
+    }
 }
 
 bool PluginHost::isStale(const StudioDevice& device, const juce::ValueTree& node) const
@@ -317,8 +364,13 @@ void PluginHost::restart(std::int64_t id)
         return;
     restarting.insert(id);
     it->second.device->keepPlugin = [this, id, identity = identityOf(plugin->description)](std::unique_ptr<juce::AudioPluginInstance> instance) {
-        ready[id] = {identity, std::move(instance), true};
         restarting.erase(id);
+        if (!session.set().deviceById(id).isValid())
+        {
+            instance->releaseResources();
+            return; // taken out while it restarted
+        }
+        ready[id] = {identity, std::move(instance), true};
         session.snapshots().refreshDevice(id);
         wakeUp();
     };
@@ -346,8 +398,14 @@ void PluginHost::retryMissing()
 
 void PluginHost::wakeUp()
 {
-    if (!isTimerRunning())
-        startTimerHz(30);
+    if (live.empty() && queue.empty() && ready.empty() && restarting.empty())
+        return;
+    busyAt = juce::Time::getMillisecondCounter();
+    if (!isTimerRunning() || calm)
+    {
+        calm = false;
+        startTimerHz(tickHz);
+    }
 }
 
 // --- What plugins did, into the document ---------------------------------------------------------------------
@@ -355,37 +413,51 @@ void PluginHost::wakeUp()
 void PluginHost::idle()
 {
     JUCE_ASSERT_MESSAGE_THREAD
+    bool busy = !queue.empty() || !ready.empty() || !restarting.empty() || !newDevices.empty() || pluginWindows->anyOpen() ||
+                session.transport().playing;
     loadNext();
 
-    std::vector<std::int64_t> ids;
-    ids.reserve(live.size());
+    tickIds.clear();
     for (const auto& [id, l] : live)
-        ids.push_back(id);
-    for (const auto id : ids)
+        tickIds.push_back(id);
+    for (const auto id : tickIds) // what a plugin does may take devices away
+    {
+        if (const auto it = live.find(id); it != live.end() && it->second.clap != nullptr)
+            busy = it->second.clap->idle() || busy;
         if (const auto it = live.find(id); it != live.end())
-        {
-            if (auto* clap = dynamic_cast<ClapPluginInstance*>(&it->second.device->plugin()))
-                clap->idle(); // so tests without a message loop see what it did
-            takeChanges(id, it->second);
-        }
+            busy = takeChanges(id, it->second) || busy;
+    }
 
     for (const auto id : std::exchange(newDevices, {}))
         configureNew(id);
 
     const auto now = juce::Time::getMillisecondCounter();
     for (auto& [id, l] : live)
+    {
+        busy = busy || l.changedAt != 0;
         if (l.changedAt != 0 && now - l.changedAt >= captureAfterMs)
             capture(id, l);
+    }
+    if (onTick && !live.empty())
+        onTick();
 
+    if (busy)
+        busyAt = now;
+    if (isTimerRunning() && (now - busyAt >= calmAfterMs) != calm)
+    {
+        calm = !calm;
+        startTimerHz(calm ? calmHz : tickHz);
+    }
     if (queue.empty() && live.empty() && ready.empty() && restarting.empty())
         stopTimer();
 }
 
-void PluginHost::takeChanges(std::int64_t id, Live& l)
+bool PluginHost::takeChanges(std::int64_t id, Live& l)
 {
     auto* d = l.device;
     reports.clear();
     d->takeReports(reports);
+    bool any = !reports.empty();
     auto& set = session.set();
     auto* undo = set.undoManager();
     for (const auto& r : reports)
@@ -423,9 +495,13 @@ void PluginHost::takeChanges(std::int64_t id, Live& l)
     }
 
     if (d->takeStateChanged())
+    {
+        any = true;
         l.changedAt = juce::jmax<juce::uint32>(1, juce::Time::getMillisecondCounter());
+    }
     if (int latency = 0; d->takeLatencyChange(latency))
     {
+        any = true;
         if (d->followLatency(latency))
             session.snapshots().refreshDevice(id); // the chain is published again: delay compensation follows
         else
@@ -433,9 +509,11 @@ void PluginHost::takeChanges(std::int64_t id, Live& l)
     }
     if (d->takeParameterInfoChange())
     {
-        ++revisions[id];
+        any = true;
+        described.erase(id);
         sendChangeMessage();
     }
+    return any;
 }
 
 void PluginHost::capture(std::int64_t, Live& l)
@@ -522,18 +600,23 @@ const StudioDevice* PluginHost::describe(const juce::ValueTree& device)
     if (d == nullptr)
         return noParameters[kindIndex(type)].get();
     const auto pages = device.getChildWithName(ids::deviceState)[pluginTypes::configured].toString();
-    const int revision = revisions[id];
     auto& cached = described[id];
-    if (cached.spec != nullptr && cached.device == d && cached.pages == pages && cached.revision == revision)
-        return cached.spec;
+    if (cached.spec != nullptr && cached.device == d && cached.pages == pages)
+        return cached.spec.get();
 
     std::vector<ParameterSpec> chosen;
     for (const auto& p : juce::StringArray::fromTokens(pages, " ", {}))
         if (const int index = d->parameterIndex(p); index >= 0)
             chosen.push_back(d->parameter(index).spec());
-    specs.push_back(std::make_unique<PluginSpecDevice>(type, d->getName(), std::move(chosen)));
-    cached = {d, pages, revision, specs.back().get()};
-    return cached.spec;
+    cached = {d, pages, ++lastVersion, std::make_unique<PluginSpecDevice>(type, d->getName(), std::move(chosen))};
+    return cached.spec.get();
+}
+
+int PluginHost::descriptionVersion(const juce::ValueTree& device)
+{
+    describe(device);
+    const auto it = described.find(LiveSet::idOf(device));
+    return it != described.end() ? it->second.version : 0;
 }
 
 std::vector<ParameterSpec> PluginHost::allParameters(const juce::ValueTree& device)

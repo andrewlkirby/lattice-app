@@ -3,7 +3,7 @@
 // charter's 8 ms frame time while busy.
 //
 //   lattice_ui_bench [--frames N] [--filter name]
-//   lattice_ui_bench --idle SECONDS [--audio [--device-type TYPE]] [--virtual-push]
+//   lattice_ui_bench --idle SECONDS [--audio [--device-type TYPE]] [--virtual-push] [--plugins N]
 //
 // Each case paints its view headless (JUCE's software renderer into an image: the app's own
 // renderer on Windows is Direct2D, usually faster) once per frame while the view changes, and
@@ -24,10 +24,14 @@
 // --device-type opens the same device through another type (e.g. "Windows Audio", which doesn't
 // take the device from other programs as exclusive mode does). --virtual-push also shows Virtual Push
 // docked in the window, with its controller following the set (docs/06-m5-controllers.md, 5a: shown,
-// it stays within the same budget).
+// it stays within the same budget). --plugins puts N test synths (the tests' CLAP) on the set's
+// tracks, loaded and silent (docs/10-review-follow-ups.md, B1: within the budget too).
 
 #include "devices/racks/Rack.h"
 #include "engine/WorkerPool.h"
+#include "devices/ChainEditing.h"
+#include "hosting/PluginHost.h"
+#include "hosting/clap/ClapFormat.h"
 #include "platform/Platform.h"
 #include "devices/racks/RackEditing.h"
 #include "support/OfflineRenderer.h"
@@ -429,7 +433,7 @@ struct Idle
 
 /** Lattice's window idle, then a bare JUCE window's with nothing of Lattice's left running (its
     engine and session gone); prints what it measured. */
-Idle measureIdle(double seconds, bool audio, const juce::String& deviceType, bool virtualPush)
+Idle measureIdle(double seconds, bool audio, const juce::String& deviceType, bool virtualPush, int plugins)
 {
     juce::PropertiesFile::Options options;
     options.applicationName = "LatticeBench";
@@ -489,6 +493,26 @@ Idle measureIdle(double seconds, bool audio, const juce::String& deviceType, boo
     shell->showClipView();
     if (virtualPush)
         shell->setVirtualPushVisible(true);
+    if (plugins > 0)
+    {
+        juce::String error;
+        const auto found = hosting::ClapPluginFormat::scanFile(LATTICE_TEST_CLAP, error);
+        if (found.empty())
+        {
+            std::printf("No test plugin: %s\n", error.toRawUTF8());
+            return {};
+        }
+        for (int i = 0; i < plugins; ++i)
+        {
+            const auto chain = LiveSet::chainOf(session.set().track(i % session.set().numTracks()));
+            const auto d = chains::insert(session.set(), chain, hosting::PluginHost::typeFor(found[0]), -1, session.deviceRegistry());
+            hosting::PluginHost::describeDevice(session.set(), d, found[0]);
+        }
+        shell->pluginDevices().finishLoading();
+        int live = 0;
+        shell->pluginDevices().forEachLive([&](auto&, const auto&) { ++live; });
+        std::printf("%d plugins live\n", live);
+    }
 
 #if JUCE_WINDOWS
     cyclesPerSecond(); // calibrated before, not during
@@ -594,6 +618,7 @@ int main(int argc, char* argv[])
     bool audio = false;
     juce::String deviceType;
     bool virtualPush = false;
+    int plugins = 0;
     for (int i = 1; i < argc; ++i)
     {
         if (std::strcmp(argv[i], "--frames") == 0 && i + 1 < argc)
@@ -606,13 +631,15 @@ int main(int argc, char* argv[])
             audio = true;
         else if (std::strcmp(argv[i], "--virtual-push") == 0)
             virtualPush = true;
+        else if (std::strcmp(argv[i], "--plugins") == 0 && i + 1 < argc)
+            plugins = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--device-type") == 0 && i + 1 < argc)
             deviceType = juce::String::fromUTF8(argv[++i]);
     }
     const juce::ScopedJuceInitialiser_GUI juceInit;
     if (idleSeconds > 0.0)
     {
-        const auto idle = measureIdle(idleSeconds, audio, deviceType, virtualPush);
+        const auto idle = measureIdle(idleSeconds, audio, deviceType, virtualPush, plugins);
         if (idle.process < 0.0)
             return 1;
         const double above = idle.process - idle.bareWindow;

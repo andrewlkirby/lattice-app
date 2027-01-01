@@ -123,10 +123,11 @@ private:
         pages.setEnabled(ready);
 
         // The knobs, if what they describe changed.
-        const auto* spec = host != nullptr ? host->describe(node) : nullptr;
-        if (spec == shown)
+        const int version = host != nullptr ? host->descriptionVersion(node) : 0;
+        if (version == shown)
             return;
-        shown = spec;
+        shown = version;
+        const auto* spec = host != nullptr ? host->describe(node) : nullptr;
         for (auto& s : sections)
             removeChildComponent(s.get());
         sections.clear();
@@ -248,7 +249,7 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
     juce::Label status;
     juce::TextButton window, configure, pages;
-    const StudioDevice* shown = nullptr;
+    int shown = 0; // the version of the description its knobs are from
     std::vector<std::unique_ptr<ParameterSection>> sections;
 };
 } // namespace

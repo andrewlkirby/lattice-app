@@ -288,8 +288,12 @@ void SessionProcessor::process(const EngineSnapshot* snapshot, const EngineComma
         applyCommand(*snapshot, commands[i], s0);
 
     fireDue(*snapshot, s0);
+    bool capturing = sessionRecord;
     for (const auto& t : snapshot->tracks)
+    {
         updateCapture(t, s0);
+        capturing = capturing || t.processor->session().captureClipId != 0;
+    }
     routeLiveInput(*snapshot, liveInput, numLiveInput, s0);
 
     // Devices see the transport as it is at the chunk's start (after commands applied there).
@@ -298,6 +302,7 @@ void SessionProcessor::process(const EngineSnapshot* snapshot, const EngineComma
     time.tempo = clock.tempo();
     time.samplesPerBeat = clock.samplesPerBeat();
     time.playing = clock.isPlaying();
+    time.recording = time.playing && capturing;
     time.beatAtStart = time.playing ? clock.beatAt(s0) : freeRunningBeat;
     time.blockStartSample = s0;
     time.timeSigNumerator = clock.timeSigNumerator();

@@ -265,6 +265,8 @@ lattice_set_warnings(lattice_engine_bench)
 add_executable(lattice_bench bench/DeviceBench.cpp)
 target_include_directories(lattice_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(lattice_bench PRIVATE lattice_core)
+add_dependencies(lattice_bench test_clap) # the sleeping plugins
+target_compile_definitions(lattice_bench PRIVATE "LATTICE_TEST_CLAP=\"${LATTICE_TEST_PLUGINS}/test_clap/Lattice Test Clap.clap\"")
 lattice_set_warnings(lattice_bench)
 
 # UI benchmarks (docs/05-m4-ui.md, "Tests" 10): frame times of the busiest views against the
@@ -272,4 +274,6 @@ lattice_set_warnings(lattice_bench)
 add_executable(lattice_ui_bench bench/UiBench.cpp)
 target_include_directories(lattice_ui_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(lattice_ui_bench PRIVATE lattice_core lattice_ui)
+add_dependencies(lattice_ui_bench test_clap) # --plugins
+target_compile_definitions(lattice_ui_bench PRIVATE "LATTICE_TEST_CLAP=\"${LATTICE_TEST_PLUGINS}/test_clap/Lattice Test Clap.clap\"")
 lattice_set_warnings(lattice_ui_bench)

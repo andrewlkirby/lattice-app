@@ -17,6 +17,9 @@
 #include "devices/effects/Utility.h"
 #include "devices/instruments/Sampler.h"
 #include "devices/instruments/Synth.h"
+#include "hosting/PluginDevice.h"
+#include "hosting/clap/ClapFormat.h"
+#include "hosting/clap/ClapInstance.h"
 #include "tuning/Tet12.h"
 
 #include <chrono>
@@ -91,6 +94,42 @@ double run(const Case& c, int block, double seconds)
         if (b >= warmup)
             busy += std::chrono::duration<double>(t1 - t0).count();
     }
+    return 100.0 * busy / (static_cast<double>(blocks * block) / sampleRate);
+}
+
+/** Percent of one core for `count` test synths (CLAP) with nothing to play, resting or not. */
+double runIdlePlugins(int count, bool mayRest, int block, double seconds)
+{
+    juce::String error;
+    const auto found = hosting::ClapPluginFormat::scanFile(LATTICE_TEST_CLAP, error);
+    std::vector<std::unique_ptr<hosting::HostedPluginDevice>> devices;
+    for (int i = 0; i < count && !found.empty(); ++i)
+        if (auto plugin = hosting::ClapPluginInstance::create(found[0].description, sampleRate, block, error))
+        {
+            devices.push_back(std::make_unique<hosting::HostedPluginDevice>(i + 1, pluginTypes::instrument, std::move(plugin)));
+            devices.back()->prepareDevice(sampleRate, block);
+            devices.back()->setRestAllowed(mayRest);
+        }
+    if (static_cast<int>(devices.size()) != count)
+    {
+        std::fprintf(stderr, "no test plugin: %s\n", error.toRawUTF8());
+        return 1000.0;
+    }
+    std::vector<float> left(static_cast<std::size_t>(block)), right(static_cast<std::size_t>(block));
+    float* channels[2] = {left.data(), right.data()};
+    DeviceTimeInfo time;
+    time.playing = true;
+    const auto blocks = static_cast<std::int64_t>(seconds * sampleRate / block);
+    const auto t0 = std::chrono::steady_clock::now();
+    for (std::int64_t b = 0; b < blocks; ++b)
+        for (auto& d : devices)
+        {
+            DeviceBuffers io;
+            io.channels = channels;
+            io.numSamples = block;
+            d->processInChain(io, time);
+        }
+    const double busy = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     return 100.0 * busy / (static_cast<double>(blocks * block) / sampleRate);
 }
 } // namespace
@@ -200,6 +239,20 @@ int main(int argc, char* argv[])
         allWithin = allWithin && within;
         std::printf("%-40s %10.3f %10.3f %7.2f%s\n", c.name.c_str(), p64, p256, c.budgetPercent,
                     within ? "" : "  OVER");
+    }
+    // Plugins with nothing to do (docs/10-review-follow-ups.md, B2).
+    const juce::ScopedJuceInitialiser_GUI juceInit;
+    for (const bool mayRest : {false, true})
+    {
+        const std::string name = mayRest ? "30 idle CLAP plugins, resting" : "30 idle CLAP plugins, called every block";
+        if (!filter.empty() && name.find(filter) == std::string::npos)
+            continue;
+        const double budget = mayRest ? 0.5 : 100.0; // the other for comparison
+        const double p64 = runIdlePlugins(30, mayRest, 64, seconds);
+        const double p256 = runIdlePlugins(30, mayRest, 256, seconds);
+        const bool within = p64 <= budget && p256 <= budget;
+        allWithin = allWithin && within;
+        std::printf("%-40s %10.3f %10.3f %7.2f%s\n", name.c_str(), p64, p256, budget, within ? "" : "  OVER");
     }
     return allWithin ? 0 : 1;
 }

@@ -74,6 +74,10 @@ public:
     StudioDevice* deviceFor(std::int64_t deviceId) const;
     const DeviceRegistry& devices() const noexcept { return registry; }
 
+    /** Called (message thread) after each snapshot is published (the plugin host: plugins' tunings
+        may have changed). */
+    std::function<void()> onPublished;
+
     /** Frees snapshots, chains and tunings the audio thread has finished with. Call regularly. */
     void collectGarbage();
 

@@ -742,6 +742,8 @@ void SnapshotBuilder::rebuildNow()
             deviceIndex[deviceId] = device.get();
 
     engine.publishSnapshot(std::move(snapshot));
+    if (onPublished)
+        onPublished();
 }
 
 void SnapshotBuilder::collectGarbage()

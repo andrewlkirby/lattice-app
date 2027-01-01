@@ -63,9 +63,10 @@ constexpr bool hasWindowApi = false;
 struct ClapHostContext
 {
     clap_host_t host{};
-    ClapPluginInstance* owner = nullptr; // from the end of construction
+    std::atomic<ClapPluginInstance*> owner{nullptr}; // from the end of construction
 
     std::atomic<bool> restart{false}, callback{false}, flush{false}, latencyChanged{false}, stateDirty{false};
+    std::atomic<bool> process{false}; // it asked to be processed (taken by the audio thread)
     std::atomic<std::uint32_t> rescanFlags{0};
     std::atomic<bool> resizeRequested{false}, closed{false};
     std::atomic<std::uint32_t> resizeWidth{0}, resizeHeight{0};
@@ -81,12 +82,25 @@ struct ClapHostContext
         host.url = "";
         host.version = "0.6";
         host.get_extension = getExtension;
-        host.request_restart = [](const clap_host_t* h) { of(h).restart = true; };
-        host.request_process = [](const clap_host_t*) {}; // it's processed every block
-        host.request_callback = [](const clap_host_t* h) { of(h).callback = true; };
+        host.request_restart = [](const clap_host_t* h) { ask(h, &ClapHostContext::restart); };
+        host.request_process = [](const clap_host_t* h) { of(h).process = true; }; // wakes it, if it rests
+        host.request_callback = [](const clap_host_t* h) { ask(h, &ClapHostContext::callback); };
     }
 
     static const void* getExtension(const clap_host_t*, const char* id);
+
+    /** Something for idle() to do: the owner hears of it, unless this is the audio thread. */
+    static void ask(const clap_host_t* h, std::atomic<bool> ClapHostContext::*flag)
+    {
+        of(h).*flag = true;
+        tellOwner(h);
+    }
+    static void tellOwner(const clap_host_t* h)
+    {
+        if (!rt::isAudioThread())
+            if (auto* instance = of(h).owner.load())
+                instance->triggerAsyncUpdate();
+    }
 };
 
 namespace
@@ -104,15 +118,18 @@ const clap_host_log_t hostLog{[](const clap_host_t*, clap_log_severity severity,
 }};
 
 const clap_host_params_t hostParams{
-    [](const clap_host_t* h, clap_param_rescan_flags flags) { ClapHostContext::of(h).rescanFlags.fetch_or(flags); },
+    [](const clap_host_t* h, clap_param_rescan_flags flags) {
+        ClapHostContext::of(h).rescanFlags.fetch_or(flags);
+        ClapHostContext::tellOwner(h);
+    },
     [](const clap_host_t*, clap_id, clap_param_clear_flags) {},
-    [](const clap_host_t* h) { ClapHostContext::of(h).flush = true; }};
+    [](const clap_host_t* h) { ClapHostContext::ask(h, &ClapHostContext::flush); }};
 
-const clap_host_state_t hostState{[](const clap_host_t* h) { ClapHostContext::of(h).stateDirty = true; }};
+const clap_host_state_t hostState{[](const clap_host_t* h) { ClapHostContext::ask(h, &ClapHostContext::stateDirty); }};
 
-const clap_host_latency_t hostLatency{[](const clap_host_t* h) { ClapHostContext::of(h).latencyChanged = true; }};
+const clap_host_latency_t hostLatency{[](const clap_host_t* h) { ClapHostContext::ask(h, &ClapHostContext::latencyChanged); }};
 
-const clap_host_tail_t hostTail{[](const clap_host_t*) {}};
+const clap_host_tail_t hostTail{[](const clap_host_t* h) { ClapHostContext::of(h).process = true; }}; // read again after a block
 
 const clap_host_gui_t hostGui{
     [](const clap_host_t*) {},
@@ -120,12 +137,12 @@ const clap_host_gui_t hostGui{
         auto& c = ClapHostContext::of(h);
         c.resizeWidth = width;
         c.resizeHeight = height;
-        c.resizeRequested = true;
+        ClapHostContext::ask(h, &ClapHostContext::resizeRequested);
         return true;
     },
     [](const clap_host_t*) { return true; },
     [](const clap_host_t*) { return true; },
-    [](const clap_host_t* h, bool) { ClapHostContext::of(h).closed = true; }};
+    [](const clap_host_t* h, bool) { ClapHostContext::ask(h, &ClapHostContext::closed); }};
 
 const clap_host_audio_ports_t hostAudioPorts{[](const clap_host_t*, std::uint32_t) { return false; },
                                              [](const clap_host_t* h, std::uint32_t) { ClapHostContext::of(h).restart = true; }};
@@ -155,28 +172,28 @@ namespace
 {
 const clap_host_timer_support_t hostTimers{
     [](const clap_host_t* h, std::uint32_t periodMs, clap_id* id) {
-        auto* owner = ClapHostContext::of(h).owner;
+        auto* owner = ClapHostContext::of(h).owner.load();
         if (owner == nullptr || id == nullptr || !juce::MessageManager::existsAndIsCurrentThread())
             return false;
         return owner->registerTimer(periodMs, *id);
     },
     [](const clap_host_t* h, clap_id id) {
-        auto* owner = ClapHostContext::of(h).owner;
+        auto* owner = ClapHostContext::of(h).owner.load();
         return owner != nullptr && owner->unregisterTimer(id);
     }};
 
 #if JUCE_LINUX || JUCE_BSD
 const clap_host_posix_fd_support_t hostFds{
     [](const clap_host_t* h, int fd, clap_posix_fd_flags_t flags) {
-        auto* owner = ClapHostContext::of(h).owner;
+        auto* owner = ClapHostContext::of(h).owner.load();
         return owner != nullptr && owner->watchFd(fd, flags);
     },
     [](const clap_host_t* h, int fd, clap_posix_fd_flags_t flags) {
-        auto* owner = ClapHostContext::of(h).owner;
+        auto* owner = ClapHostContext::of(h).owner.load();
         return owner != nullptr && owner->unwatchFd(fd) && owner->watchFd(fd, flags);
     },
     [](const clap_host_t* h, int fd) {
-        auto* owner = ClapHostContext::of(h).owner;
+        auto* owner = ClapHostContext::of(h).owner.load();
         return owner != nullptr && owner->unwatchFd(fd);
     }};
 #endif
@@ -438,13 +455,11 @@ ClapPluginInstance::ClapPluginInstance(const BusesProperties& buses, std::shared
     channelTimbre.fill(0.5f);
     readExtensions();
     readParameters();
-    startTimerHz(30);
 }
 
 ClapPluginInstance::~ClapPluginInstance()
 {
     JUCE_ASSERT_MESSAGE_THREAD
-    stopTimer();
     jassert(editor == nullptr); // its window goes first (JUCE's rule for every plugin)
     deactivate();
     pluginTimers.clear();
@@ -454,6 +469,7 @@ ClapPluginInstance::~ClapPluginInstance()
 #endif
     host->owner = nullptr;
     plugin->destroy(plugin);
+    cancelPendingUpdate(); // what it asked for until then
 }
 
 void ClapPluginInstance::readExtensions()
@@ -941,6 +957,8 @@ void ClapPluginInstance::processBlock(juce::AudioBuffer<float>& buffer, juce::Mi
         }
         processing.store(true, std::memory_order_relaxed);
     }
+    host->process.store(false, std::memory_order_relaxed);
+    host->flush.store(false, std::memory_order_relaxed); // process() does what flush() would
 
     // Inputs into their own buffers (CLAP's inputs and outputs are separate unless paired).
     int scratch = 0;
@@ -982,11 +1000,33 @@ void ClapPluginInstance::processBlock(juce::AudioBuffer<float>& buffer, juce::Mi
     process.out_events = &outEvents->output;
     const auto status = plugin->process(plugin, &process);
     steadyTime += n;
+    lastStatus = status;
+    if (status == CLAP_PROCESS_TAIL)
+        tailSamples = tail != nullptr ? tail->get(plugin) : 0;
     if (status == CLAP_PROCESS_ERROR)
         buffer.clear();
 
     midi.clear();
     readOutput(*outEvents, midi);
+}
+
+bool ClapPluginInstance::mayRest(std::int64_t quietSamples, bool outputSilent) const noexcept
+{
+    if (!active.load(std::memory_order_acquire) || !processing.load(std::memory_order_relaxed) ||
+        anyPending.load(std::memory_order_relaxed) || host->flush.load(std::memory_order_relaxed) ||
+        host->process.load(std::memory_order_relaxed))
+        return false;
+    switch (lastStatus)
+    {
+    case CLAP_PROCESS_SLEEP: return true;
+    case CLAP_PROCESS_TAIL:
+        if (tail == nullptr)
+            return outputSilent; // it has a tail, but doesn't say how long
+        return tailSamples < static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) && // from there it's infinite
+               quietSamples >= static_cast<std::int64_t>(tailSamples);
+    case CLAP_PROCESS_CONTINUE_IF_NOT_QUIET: return outputSilent;
+    default: return false;
+    }
 }
 
 void ClapPluginInstance::reset() noexcept
@@ -1060,19 +1100,32 @@ std::optional<double> ClapPluginInstance::textToValue(int index, const juce::Str
 
 // --- The message thread's work -------------------------------------------------------------------------------
 
-void ClapPluginInstance::timerCallback()
+const clap_host_t* ClapPluginInstance::hostForTests() const noexcept
 {
-    idle();
+    return &host->host;
 }
 
-void ClapPluginInstance::idle()
+void ClapPluginInstance::handleAsyncUpdate()
+{
+    if (onRequest)
+        onRequest();
+}
+
+bool ClapPluginInstance::idle()
 {
     JUCE_ASSERT_MESSAGE_THREAD
-    if (host->callback.exchange(false))
+    bool any = false;
+    const auto take = [&any](std::atomic<bool>& flag) {
+        const bool was = flag.load(std::memory_order_relaxed) && flag.exchange(false);
+        any = any || was;
+        return was;
+    };
+    if (take(host->callback))
         plugin->on_main_thread(plugin);
 
     if (const auto flags = host->rescanFlags.exchange(0); flags != 0 && params != nullptr)
     {
+        any = true;
         if ((flags & (CLAP_PARAM_RESCAN_INFO | CLAP_PARAM_RESCAN_ALL)) != 0)
             refreshParameterInfo();
         if ((flags & (CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_ALL)) != 0)
@@ -1092,6 +1145,7 @@ void ClapPluginInstance::idle()
     // Not active: its parameter changes go through flush() here (while active, only process() may).
     if (!active.load() && (anyPending.load() || host->flush.load()) && params != nullptr)
     {
+        any = true;
         host->flush = false;
         mainIn->clear();
         mainOut->clear();
@@ -1101,27 +1155,28 @@ void ClapPluginInstance::idle()
         readOutput(*mainOut, ignored);
     }
 
-    deliverReports();
+    any = deliverReports() || any;
 
-    if (host->stateDirty.exchange(false))
+    if (take(host->stateDirty))
         updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
 
     // A latency change while active needs a restart (CLAP allows it only while deactivated).
-    if (host->latencyChanged.exchange(false) && active.load())
+    if (take(host->latencyChanged) && active.load())
         host->restart = true;
-    if (host->restart.exchange(false) && onRestartRequested)
+    if (take(host->restart) && onRestartRequested)
         onRestartRequested();
 
-    if (host->resizeRequested.exchange(false) && editor != nullptr)
+    if (take(host->resizeRequested) && editor != nullptr)
         editor->pluginAskedForSize(host->resizeWidth.load(), host->resizeHeight.load());
-    if (host->closed.exchange(false) && onEditorClosed)
+    if (take(host->closed) && onEditorClosed)
         onEditorClosed();
+    return any;
 }
 
-void ClapPluginInstance::deliverReports()
+bool ClapPluginInstance::deliverReports()
 {
     if (!anyReport.exchange(false, std::memory_order_acq_rel))
-        return;
+        return false;
     for (std::size_t i = 0; i < parameters.size(); ++i)
     {
         const int gestures = reportedGestures[i].exchange(0, std::memory_order_acq_rel);
@@ -1140,6 +1195,7 @@ void ClapPluginInstance::deliverReports()
             p->endChangeGesture();
         }
     }
+    return true;
 }
 
 bool ClapPluginInstance::registerTimer(std::uint32_t periodMs, clap_id& id)

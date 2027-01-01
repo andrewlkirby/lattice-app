@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/Seqlock.h"
 #include "devices/framework/PluginTypes.h"
 #include "devices/framework/StudioDevice.h"
 
@@ -7,12 +8,15 @@
 
 #include <atomic>
 #include <functional>
+#include <bitset>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace lattice::hosting
 {
+
+class ClapPluginInstance;
 
 /** What a plugin's parameters say in words, for the device's descriptions (ParameterSpec's
     formatter and parser): asks the plugin while it lives, and gives a plain number after.
@@ -52,7 +56,17 @@ juce::String parameterIdFor(const juce::AudioProcessorParameter& parameter);
 
     Threads: construction, prepare and the take...() calls on the message thread, process() on the
     audio thread. The plugin is destroyed with the device, on the message thread (the engine frees
-    devices there). */
+    devices there).
+
+    Rest: a plugin with nothing to do isn't called (charter: silent devices skip work); its output is
+    silence, as it would have been. That takes a block with no events, no changed values and silent
+    input, and:
+    - a CLAP plugin that said so itself (ClapPluginInstance::mayRest());
+    - for other formats, which have no way to say it, silence in and out for restAfterSeconds or the
+      plugin's tail, whichever is longer. Not a MIDI effect, and an instrument only while the
+      transport is stopped and no note is held: it may have a sequencer of its own.
+    Any event, sound, transport change or announcement from the plugin wakes it, and it never rests
+    while its window is open (setAttended()). */
 class HostedPluginDevice final : public StudioDevice,
                                  private juce::AudioProcessorListener,
                                  private juce::AudioPlayHead
@@ -91,6 +105,17 @@ public:
     juce::MemoryBlock saveState();
     void restoreState(const juce::MemoryBlock& state);
 
+    // --- Rest ------------------------------------------------------------------------------------------
+    static constexpr double restAfterSeconds = 10.0;
+    /** Any thread: whether it may rest at all (tests compare with and without). */
+    void setRestAllowed(bool allowed) noexcept { restAllowed.store(allowed, std::memory_order_relaxed); }
+    /** Message thread: its window is open, so it's processed whatever it plays (meters, scopes). */
+    void setAttended(bool on) noexcept { attended.store(on, std::memory_order_relaxed); }
+    /** Any thread: the next block is processed. */
+    void wake() noexcept { stirred.store(true, std::memory_order_relaxed); }
+    /** Blocks it rested through (diagnostics). */
+    std::uint64_t blocksRested() const noexcept { return restedBlocks.load(std::memory_order_relaxed); }
+
     // --- What the plugin did, for the message thread ------------------------------------------------
     struct Report
     {
@@ -120,6 +145,9 @@ public:
     /** Called (message thread) as the device goes, before the plugin does: its window must go
         first. */
     std::function<void()> onGoing;
+    /** Called (message thread) when the plugin announced something from there, for the take...()
+        calls. What it announces from other threads waits for them. */
+    std::function<void()> onReport;
 
     // --- Diagnostics ---------------------------------------------------------------------------------
     /** Allocations the plugin made on the audio thread (where they can be seen: on Linux; a Windows
@@ -145,6 +173,8 @@ private:
                        std::shared_ptr<PluginText> text);
     void watch(int index);
     void unwatch(int index);
+    bool mayRest(const DeviceTimeInfo& time) const noexcept LATTICE_NONBLOCKING;
+    void announced() noexcept;
 
     // juce::AudioProcessorListener (any thread)
     void audioProcessorParameterChanged(juce::AudioProcessor*, int parameterIndex, float newValue) override;
@@ -152,7 +182,7 @@ private:
     void audioProcessorParameterChangeGestureBegin(juce::AudioProcessor*, int parameterIndex) override;
     void audioProcessorParameterChangeGestureEnd(juce::AudioProcessor*, int parameterIndex) override;
 
-    // juce::AudioPlayHead (audio thread, inside process())
+    // juce::AudioPlayHead (the audio thread inside process(), or a plugin's window at any time)
     juce::Optional<PositionInfo> getPosition() const override;
 
     const std::int64_t id;
@@ -181,11 +211,22 @@ private:
     juce::AudioBuffer<float> buffer;
     juce::MidiBuffer midi;
     std::vector<int> mainIn, sideIn, mainOut; // channel indices in `buffer`
-    DeviceTimeInfo blockTime;                 // for the play head, during process()
+    Seqlock<DeviceTimeInfo> blockTime;        // the block's, for the play head
     std::atomic<bool> mpeOn{false}, notesOff{false};
     std::atomic<int> mtsOn{-1};
     bool mpeWanted = false, mpeDefault = false;
     std::atomic<std::uint64_t> allocations{0};
+
+    // Rest (the audio thread's but for the atomics; prepare() sets it up)
+    ClapPluginInstance* const clap; // the instance, if it's one
+    std::atomic<bool> restAllowed{true}, attended{false}, stirred{true};
+    std::atomic<std::uint64_t> restedBlocks{0};
+    std::int64_t quietFor = 0;   // samples of nothing coming in, until this block
+    std::int64_t silentFor = 0;  // samples of silence going out meanwhile
+    std::int64_t restAfter = -1; // silence needed (other formats than CLAP); < 0: never
+    std::bitset<16 * 128> held;  // notes held, by channel and key
+    bool wasPlaying = false;
+    double lastTempo = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HostedPluginDevice)
 };
