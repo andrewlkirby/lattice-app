@@ -62,13 +62,16 @@ if(LATTICE_ASAN)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         message(FATAL_ERROR "LATTICE_ASAN needs Clang")
     endif()
+    # What to ignore is a copy named by its contents: ccache doesn't look into the list (4.9 only knows
+    # the option's old name), and leaves definitions out too, but a new name makes a change rebuild.
+    set(_lattice_ignorelist "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ubsan-ignorelist.txt")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_lattice_ignorelist}")
+    file(SHA256 "${_lattice_ignorelist}" _lattice_ignorelist_hash)
+    set(_lattice_ignorelist_copy "${CMAKE_BINARY_DIR}/ubsan-ignorelist-${_lattice_ignorelist_hash}.txt")
+    configure_file("${_lattice_ignorelist}" "${_lattice_ignorelist_copy}" COPYONLY)
     # Undefined behaviour fails the test, as a memory error does, rather than only being printed.
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
-                        "-fsanitize-ignorelist=${CMAKE_CURRENT_SOURCE_DIR}/scripts/ubsan-ignorelist.txt")
-    # ccache doesn't look into the list: its hash on the command line makes a change to it rebuild.
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS scripts/ubsan-ignorelist.txt)
-    file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ubsan-ignorelist.txt" _lattice_ignorelist_hash)
-    add_compile_definitions(LATTICE_UBSAN_IGNORELIST_HASH=${_lattice_ignorelist_hash})
+                        "-fsanitize-ignorelist=${_lattice_ignorelist_copy}")
     add_link_options(-fsanitize=address,undefined)
 endif()
 
