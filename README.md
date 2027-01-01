@@ -25,6 +25,8 @@ With Docker Desktop running:
 ```
 scripts\linux-test.ps1             # GCC release build + tests
 scripts\linux-test.ps1 --rtsan     # Clang RealtimeSanitizer build + tests
+scripts\linux-test.ps1 --tsan      # ThreadSanitizer build + tests
+scripts\linux-test.ps1 --asan      # AddressSanitizer + UBSan build + tests
 scripts\linux-test.ps1 --tidy      # Clang build + tests + clang-tidy performance-* checks
 scripts\linux-test.ps1 --shell     # a shell in the container
 ```
@@ -40,4 +42,6 @@ checks startup time on the reference machine (`docs/perf/reference-machine.md`).
 | `LATTICE_ENABLE_ASIO` | `ON` on Windows | ASIO support. The Steinberg ASIO SDK (GPLv3 option) is downloaded at configure time; `LATTICE_ASIO_SDK_DIR` uses a local copy instead |
 | `LATTICE_PROFILE` | `OFF` | Tracy profiler markers |
 | `LATTICE_RTSAN` | `OFF` | Clang RealtimeSanitizer (Clang 20+) |
+| `LATTICE_TSAN` | `OFF` | ThreadSanitizer |
+| `LATTICE_ASAN` | `OFF` | Clang AddressSanitizer and UBSan (`scripts/ubsan-ignorelist.txt`: what is not ours) |
 | `LATTICE_WARNINGS_AS_ERRORS` | `OFF` | CI turns it on |

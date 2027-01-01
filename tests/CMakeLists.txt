@@ -81,10 +81,11 @@ add_executable(lattice_tests
     ui/TuningViewTests.cpp
     ui/WidgetTests.cpp
     ui/AccessibilityTests.cpp
-    ui/SnapshotTests.cpp)
+    ui/SnapshotTests.cpp
+    fuzz/ParserFuzzTests.cpp)
 target_include_directories(lattice_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(lattice_tests PRIVATE lattice_core lattice_ui lattice_app Catch2::Catch2)
-if(NOT LATTICE_TSAN) # ThreadSanitizer's runtime defines operator new/delete itself
+if(NOT LATTICE_TSAN AND NOT LATTICE_ASAN) # their runtimes define operator new/delete themselves
     target_link_libraries(lattice_tests PRIVATE lattice_alloc_hooks)
 endif()
 target_compile_definitions(lattice_tests PRIVATE LATTICE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -202,7 +203,7 @@ endif()
 
 # Sanitized, the plugin takes the sanitizer's runtime from the program that loads it (Clang never
 # links it into a library), so its symbols are undefined until then; JUCE asks for none to be.
-if((LATTICE_RTSAN OR LATTICE_TSAN) AND NOT APPLE)
+if((LATTICE_RTSAN OR LATTICE_TSAN OR LATTICE_ASAN) AND NOT APPLE)
     foreach(_lattice_format IN LISTS _lattice_test_plugin_formats)
         target_link_options(LatticeTestPlugin_${_lattice_format} PRIVATE "LINKER:-z,undefs")
     endforeach()

@@ -6,6 +6,7 @@
 #     --rtcheck     linux-relwithdebinfo-rtchecks preset
 #     --rtsan       linux-rtsan preset (Clang + RealtimeSanitizer)
 #     --tsan        linux-tsan preset (Clang + ThreadSanitizer)
+#     --asan        linux-asan preset (Clang + AddressSanitizer + UBSan)
 #     --clang       build with Clang instead of GCC
 #     --tidy        also run the clang-tidy performance-* checks (implies --clang)
 #     --all-tests   include the heavy tags ([slow] [bench] [stress] [hardware] [timing])
@@ -41,6 +42,7 @@ for arg in "$@"; do
         --rtcheck) preset=linux-relwithdebinfo-rtchecks ;;
         --rtsan) preset=linux-rtsan ;;
         --tsan) preset=linux-tsan ;;
+        --asan) preset=linux-asan ;;
         --clang) clang=1 ;;
         --tidy) tidy=1; clang=1 ;;
         --all-tests) all_tests=1 ;;
@@ -48,7 +50,7 @@ for arg in "$@"; do
         --callgrind) callgrind=1 ;;
         --update-baseline) callgrind=1; update_baseline=1 ;;
         --shell) shell=1 ;;
-        -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -85,7 +87,7 @@ fi
 start=$(date +%s)
 build_dir="/build/${preset}"
 extra=()
-if [[ $clang -eq 1 && $preset != linux-rtsan && $preset != linux-tsan ]]; then
+if [[ $clang -eq 1 && $preset != linux-*san ]]; then
     build_dir+="-clang"
     extra+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++)
 fi

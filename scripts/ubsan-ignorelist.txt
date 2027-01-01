@@ -1,0 +1,7 @@
+# Undefined behaviour that isn't Lattice's to fix (the linux-asan preset). Keep each to the check and
+# the files it's about.
+
+# The LV2 SDK inside JUCE (serd, sord) calls its callbacks through function pointers of a compatible but
+# not identical type.
+[function]
+src:*/LV2_SDK/*

@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Same options as scripts/linux-test.sh:
-      --debug, --rtcheck, --rtsan, --tsan, --clang, --tidy, --all-tests, --nightly, --shell
+      --debug, --rtcheck, --rtsan, --tsan, --asan, --clang, --tidy, --all-tests, --nightly, --shell
     Needs Docker Desktop (WSL2 back end) running. Uses at most 4 cores and 4 GB of RAM.
 
 .EXAMPLE

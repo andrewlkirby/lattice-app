@@ -1,6 +1,7 @@
 #include "core/model/LiveSet.h"
 
 #include "core/model/SetFiles.h"
+#include "core/model/SetRepair.h"
 
 #include <algorithm>
 #include <array>
@@ -113,6 +114,7 @@ juce::Result LiveSet::loadFromXml(const juce::XmlElement& xml)
             return juce::Result::fail("Track \"" + t[ids::name].toString() +
                                       "\" does not have one slot per scene.");
 
+    setrepair::repairSet(loaded);
     root.copyPropertiesAndChildrenFrom(loaded, nullptr);
 
     // 1 -> 2: device chains. M2 tracks all played the same built-in instrument.

@@ -17,6 +17,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <random>
@@ -34,7 +35,7 @@ std::vector<float> renderWave(const dsp::MipmappedWave& wave, double hz, int num
     std::vector<float> out(static_cast<std::size_t>(numSamples));
     const auto inc = dsp::incrementFor(hz, sr);
     const auto at = dsp::MipmappedWave::positionFor(inc);
-    const auto offset = static_cast<std::uint32_t>(pulseWidth * 4294967296.0);
+    const auto offset = static_cast<std::uint32_t>(std::max(0.0, pulseWidth) * 4294967296.0);
     std::uint32_t phase = 0x12345678u;
     for (auto& v : out)
     {

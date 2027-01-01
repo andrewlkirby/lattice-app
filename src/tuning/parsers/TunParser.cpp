@@ -75,6 +75,8 @@ TuningLoadResult TunParser::parse(const juce::String& text, juce::String id, con
             if (!cents)
                 return TuningLoadResult::failure("'" + it->second.first + "' is not a number of cents.", it->second.second);
             hz = base * std::pow(2.0, *cents / 1200.0);
+            if (!std::isfinite(hz))
+                return TuningLoadResult::failure("'" + it->second.first + "' cents is out of range.", it->second.second);
         }
         table->hz[static_cast<std::size_t>(n)] = hz;
         table->labels[static_cast<std::size_t>(n)] = ColundiTextParser::labelFor(n, hz);

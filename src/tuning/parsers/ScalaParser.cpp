@@ -56,11 +56,15 @@ std::optional<double> parsePitch(const juce::String& token)
     return static_cast<double>(*num) / static_cast<double>(*den);
 }
 
+/** A .kbm's whole number. Real ones are about MIDI notes and scale degrees; past maxMappingInteger it's
+    a damaged file, and sums and products of the values (and the map's size) would run away. */
+constexpr int maxMappingInteger = 32767;
+
 std::optional<int> parseSignedInt(const juce::String& token)
 {
     const bool negative = token.startsWithChar('-');
     const auto value = parsing::parseInteger(negative ? token.substring(1) : token);
-    if (!value)
+    if (!value || *value > maxMappingInteger)
         return std::nullopt;
     return static_cast<int>(negative ? -*value : *value);
 }
@@ -108,14 +112,14 @@ ScalaParser::ScaleResult ScalaParser::parseScale(const juce::String& text)
     if (rest.size() - 1 != static_cast<std::size_t>(*count))
         return {std::nullopt,
                 "The file lists " + juce::String(static_cast<int>(rest.size()) - 1) + " pitches but says it has "
-                    + juce::String(static_cast<int>(*count)) + ".",
+                    + juce::String(static_cast<juce::int64>(*count)) + ".",
                 0};
 
     for (std::size_t i = 1; i < rest.size(); ++i)
     {
         const auto& line = rest[i];
         const auto ratio = parsePitch(firstToken(line.text));
-        if (!ratio || *ratio <= 0.0)
+        if (!ratio || *ratio <= 0.0 || !std::isfinite(*ratio))
             return {std::nullopt, "'" + line.text.trim() + "' is not a pitch (cents with a '.', or a ratio).",
                     line.number};
         scale.ratios.push_back(*ratio);
@@ -214,12 +218,15 @@ TuningLoadResult ScalaParser::makeTable(const Scale& scale, const KeyboardMappin
     if (!refDegree)
         return TuningLoadResult::failure("The .kbm reference note is unmapped.");
     const double middleHz = mapping.referenceHz / ratioOfDegree(scale, *refDegree);
+    // The formal octave is what FoldDown divides by: one that doesn't go up can't be (the scale's
+    // own period can).
+    const double formalOctave = ratioOfDegree(scale, octaveDegree);
 
     auto table = std::make_shared<TuningTable>();
     table->id = std::move(id);
     table->name = std::move(name);
     table->sourceDescription = std::move(sourceDescription);
-    table->periodRatio = ratioOfDegree(scale, octaveDegree);
+    table->periodRatio = std::isfinite(formalOctave) && formalOctave > 1.0 ? formalOctave : scale.ratios.back();
     table->keyboardPageSize = mapping.mapSize > 0 ? mapping.mapSize : scaleSize;
     table->usesNoteNames = false;
 
@@ -228,6 +235,8 @@ TuningLoadResult ScalaParser::makeTable(const Scale& scale, const KeyboardMappin
         const auto degree = degreeOf(note);
         const bool inRange = note >= mapping.firstNote && note <= mapping.lastNote;
         const double hz = (inRange && degree) ? middleHz * ratioOfDegree(scale, *degree) : 0.0;
+        if (!std::isfinite(hz))
+            return TuningLoadResult::failure("The pitch of note " + juce::String(note) + " is out of range.");
         table->hz[static_cast<std::size_t>(note)] = hz;
         table->labels[static_cast<std::size_t>(note)] =
             hz > 0.0 ? ColundiTextParser::labelFor(note, hz) : "#" + juce::String(note) + " (unmapped)";

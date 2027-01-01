@@ -1,5 +1,6 @@
 #include "core/model/LiveSet.h"
 #include "core/model/MidiImport.h"
+#include "support/FeatureSet.h"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -324,4 +325,51 @@ TEST_CASE("Importing a known .mid file produces the expected notes", "[core][mod
     CHECK(bassNotes[3].pitch == 35);
     CHECK(bassNotes[3].start == Catch::Approx(6.0));
     CHECK(bassNotes[3].length == Catch::Approx(2.0 - 1.0 / 480.0));
+}
+
+TEST_CASE("Loading a set the app saved changes nothing in it", "[core][model]")
+{
+    LiveSet set;
+    SECTION("a set with some of everything") { test::buildFeatureSet(set); }
+    SECTION("a plain one") { fill(set); }
+    LiveSet loaded;
+    REQUIRE(loaded.loadFromXml(*set.toXml()).wasOk());
+    CHECK(loaded.state().toXmlString() == set.state().toXmlString());
+}
+
+TEST_CASE("A damaged set is put right as it loads", "[core][model]")
+{
+    LiveSet set;
+    set.resetToDefault(5, 1);
+    set.createClip(0, 0, 4.0, "a");
+    set.groupTracks(1, 2); // 0, group (1), members 2 and 3, then 4 and 5
+    auto tree = set.state().createCopy();
+    const auto track = [&](int i) { return tree.getChildWithName(ids::tracks).getChild(i); };
+    const auto idAt = [&](int i) { return static_cast<juce::int64>(track(i)[ids::id]); };
+    const auto groupId = idAt(1);
+
+    tree.setProperty(ids::timeSigDen, 0, nullptr);
+    tree.setProperty(ids::tempo, "nan", nullptr);
+    tree.setProperty(ids::nextId, 2, nullptr);
+    track(0).setProperty(ids::volumeDb, "inf", nullptr);
+    track(0).setProperty(ids::pan, 7.0, nullptr);
+    track(4).setProperty(ids::id, idAt(0), nullptr);       // used twice
+    track(5).setProperty(ids::id, 0, nullptr);             // none
+    track(5).setProperty(ids::groupId, groupId, nullptr);  // not right after the group
+
+    LiveSet loaded;
+    REQUIRE(loaded.loadFromXml(*tree.createXml()).wasOk());
+    CHECK(loaded.tempo() == 120.0);
+    CHECK(loaded.beatsPerBar() == 4.0);
+    CHECK(static_cast<double>(loaded.track(0)[ids::volumeDb]) == 0.0);
+    CHECK(static_cast<double>(loaded.track(0)[ids::pan]) == 1.0);
+    CHECK(loaded.trackId(0) == set.trackId(0));
+    std::set<std::int64_t> idsSeen{0};
+    for (int t = 0; t < loaded.numTracks(); ++t)
+        CHECK(idsSeen.insert(loaded.trackId(t)).second);
+    CHECK_FALSE(idsSeen.contains(loaded.allocateId()));
+    CHECK(loaded.parentGroupOf(2) == 1);
+    CHECK(loaded.parentGroupOf(3) == 1);
+    CHECK(loaded.parentGroupOf(4) == -1);
+    CHECK(loaded.parentGroupOf(5) == -1);
 }

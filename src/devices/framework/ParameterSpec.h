@@ -165,9 +165,12 @@ struct ParameterSpec
         return r;
     }
 
-    /** Clamps (and for discrete parameters rounds) a plain value into the range. */
+    /** Clamps (and for discrete parameters rounds) a plain value into the range. What isn't a number
+        becomes the default: no comparison would stop it. */
     float constrain(float plain) const noexcept
     {
+        if (std::isnan(plain))
+            return defaultValue;
         float v = juce::jlimit(minValue, maxValue, plain);
         if (interval > 0.0f)
             v = juce::jlimit(minValue, maxValue, minValue + interval * std::round((v - minValue) / interval));

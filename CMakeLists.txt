@@ -28,6 +28,7 @@ set(LATTICE_ASIO_SDK_DIR "" CACHE PATH "Use this extracted ASIO SDK (the folder 
 option(LATTICE_PROFILE "Enable Tracy profiler markers" OFF)
 option(LATTICE_RTSAN "Build with Clang's real-time sanitizer (-fsanitize=realtime, Clang 20+)" OFF)
 option(LATTICE_TSAN "Build with ThreadSanitizer (-fsanitize=thread) to find data races" OFF)
+option(LATTICE_ASAN "Build with AddressSanitizer and UBSan (-fsanitize=address,undefined) to find memory errors" OFF)
 option(LATTICE_BUILD_APP "Build the Lattice GUI app" ON)
 option(LATTICE_BUILD_TESTS "Build the unit tests" ON)
 option(LATTICE_PUSH_USB "Build libusb in, for Ableton Push's display" ON)
@@ -55,6 +56,16 @@ if(LATTICE_TSAN)
     endif()
     add_compile_options(-fsanitize=thread)
     add_link_options(-fsanitize=thread)
+endif()
+
+if(LATTICE_ASAN)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "LATTICE_ASAN needs Clang")
+    endif()
+    # Undefined behaviour fails the test, as a memory error does, rather than only being printed.
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
+                        "-fsanitize-ignorelist=${CMAKE_CURRENT_SOURCE_DIR}/scripts/ubsan-ignorelist.txt")
+    add_link_options(-fsanitize=address,undefined)
 endif()
 
 # --- Dependencies (pinned) -----------------------------------------------------------------------
@@ -217,6 +228,7 @@ add_library(lattice_core STATIC
     src/core/model/UndoNames.cpp
     src/core/model/Recovery.cpp
     src/core/model/SetFiles.cpp
+    src/core/model/SetRepair.cpp
     src/devices/BuiltinDevices.cpp
     src/devices/ChainEditing.cpp
     src/devices/dsp/Biquad.cpp

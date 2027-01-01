@@ -1,6 +1,7 @@
 #include "devices/presets/Presets.h"
 
 #include "core/model/LiveSet.h"
+#include "core/model/SetRepair.h"
 
 #include <LatticeBinaryData.h>
 
@@ -85,6 +86,7 @@ juce::Result parse(const juce::String& xml, Preset& out)
     // Older formats are migrated here, as LiveSet does for sets.
     out.name = tree[presetName].toString();
     out.device = device.createCopy();
+    setrepair::repairValues(out.device);
     return juce::Result::ok();
 }
 
