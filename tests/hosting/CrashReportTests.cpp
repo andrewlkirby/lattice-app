@@ -42,7 +42,9 @@ void crashIn(const juce::String& tag, const juce::File& folder)
     const auto said = process.readAllProcessOutput();
     CHECK(process.waitForProcessToFinish(60'000));
     INFO(said);
-    CHECK(process.getExitCode() != 0);
+#if JUCE_WINDOWS
+    CHECK(process.getExitCode() != 0); // elsewhere JUCE gives 0 for a process a signal ended
+#endif
     setFolderVariable({});
 }
 
