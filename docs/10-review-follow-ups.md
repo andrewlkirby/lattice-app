@@ -5,7 +5,7 @@
 |------|-------|----------|
 | A1 | Done | `linux-asan` preset, `linux-test --asan`, a CI job. First-run findings: the LV2 SDK's and JUCE's JSON reader's own (`scripts/ubsan-ignorelist.txt`), and a negative double cast to unsigned in a test |
 | A2 | Done | `tests/fuzz/ParserFuzzTests.cpp`, short in every run and long in `[slow]`. Found and fixed: a parameter saved as "nan" crashed the Synth; any mixer value saved as "nan" reached the output; infinite frequencies in tunings. A loaded set is now put right (`src/core/model/SetRepair.h`) |
-| A3 | Built | Scheduled runs start from `main`'s workflow, so they do this once M6 is merged; until then `gh workflow run ci.yml --ref <branch> -f nightly=true` |
+| A3 | Done | Proven by a manual run. Scheduled runs start from `main`'s workflow, so they do this once M6 is merged; until then `gh workflow run ci.yml --ref <branch> -f nightly=true` |
 | A4 | Done | `src/platform/CrashHandler.h`: a report in `<userdata>/logs` names the plugin running, the module and the stack, with a minidump on Windows |
 | B1 | Done but for the quiet-machine figures | `PluginHost` has the one tick. `--idle 20`, machine in use: no plugins 0.20% → 0.16%, 8 plugins 0.33% → 0.13% (budget 0.30%) |
 | B2 | Done | `HostedPluginDevice`, "Rest". 30 idle test synths at 64 samples: 5.6% → 0.06% of a core. VST3 and LV2 have no way to say they sleep, so they rest after ten seconds of silence, and instruments only with the transport stopped |

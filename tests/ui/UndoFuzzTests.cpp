@@ -1,4 +1,4 @@
-// Undo fuzzing (docs/05-m4-ui.md, Tests, item 4): 10,000 random operations through the UI's own
+// Undo fuzzing (docs/05-m4-ui.md, Tests, item 4): 10,000 random operations (3,000 in a debug build) through the UI's own
 // paths (its commands, its controls' bindings, the piano roll's and the Session view's edits), then
 // every one undone: the set must be exactly as it started. Then every one redone: exactly as it
 // ended. What isn't undoable on purpose (how views show things, the next free ID) is left out.
@@ -83,7 +83,7 @@ int numNotes(const LiveSet& set)
 }
 } // namespace
 
-TEST_CASE("Undo fuzzing: 10,000 UI operations, all undone back to the start and redone to the end", "[ui][undo][fuzz][slow]")
+TEST_CASE("Undo fuzzing: thousands of UI operations, all undone back to the start and redone to the end", "[ui][undo][fuzz][slow]")
 {
     Fixture f;
     auto& undo = f.session.undoManager();
@@ -102,7 +102,11 @@ TEST_CASE("Undo fuzzing: 10,000 UI operations, all undone back to the start and 
     std::map<juce::String, int> done; // what ran, for the report
     const auto pick = [&](const juce::StringArray& from) { return from[random.nextInt(from.size())]; };
 
+#if JUCE_DEBUG
+    constexpr int operations = 3'000; // the UI is some 20 times slower; the release and sanitizer builds do them all
+#else
     constexpr int operations = 10'000;
+#endif
     for (int op = 0; op < operations; ++op)
     {
         auto& set = f.set();
