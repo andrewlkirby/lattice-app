@@ -26,6 +26,11 @@ namespace
 } // namespace
 
 #if defined(LATTICE_BROKEN_VST3)
+#if defined(__APPLE__)
+// A host calls these around the factory on macOS, and takes a bundle without them for no plugin.
+LATTICE_EXPORT bool bundleEntry(void*) { return true; }
+LATTICE_EXPORT bool bundleExit() { return true; }
+#endif
 LATTICE_EXPORT void* GetPluginFactory()
 {
     goWrong();

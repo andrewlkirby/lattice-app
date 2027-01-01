@@ -114,6 +114,15 @@ function(lattice_test_plugin target kind name source)
         set(bundle "${LATTICE_TEST_PLUGINS}/${target}/${name}.vst3")
         set(dir "${bundle}/Contents/${_lattice_vst3_arch}")
         set_target_properties(${target} PROPERTIES SUFFIX "${_lattice_vst3_suffix}")
+        if(APPLE) # what makes the folder a bundle
+            file(CONFIGURE OUTPUT "${bundle}/Contents/Info.plist" @ONLY CONTENT [[<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+    <key>CFBundleExecutable</key><string>@name@</string>
+    <key>CFBundleIdentifier</key><string>org.lattice.tests.@target@</string>
+    <key>CFBundlePackageType</key><string>BNDL</string>
+</dict></plist>
+]])
+        endif()
     else()
         set(bundle "${LATTICE_TEST_PLUGINS}/${target}/${name}.clap")
         set(dir "${LATTICE_TEST_PLUGINS}/${target}")
