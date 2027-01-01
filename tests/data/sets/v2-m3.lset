@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<LIVESET formatVersion="2" nextId="34" tempo="97.5" timeSigNum="7" timeSigDen="8"
+         globalQuantization="5" metronomeOn="1" metronomeVolumeDb="-9.0"
+         selectNextSceneOnLaunch="1" fixedRecordBars="2">
+  <TRACKS>
+    <TRACK id="4" name="Lead" colour="4294939814" volumeDb="0.0" pan="0.0"
+           mute="0" solo="0" arm="1" tuningId="builtin.colundi" noteOffset="-3"
+           highNotePolicy="0">
+      <SLOTS>
+        <SLOT hasStopButton="1">
+          <CLIP id="14" name="Clip 0.0" colour="4294939814" startMarker="0.0"
+                loopStart="1.0" loopEnd="5.5" looping="1" launchMode="1" quantization="-1"
+                legato="1" followA="4" followB="0" followChanceA="62.5" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="36" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="43" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="50" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="57" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="64" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="71" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1">
+          <CLIP id="15" name="Clip 0.1" colour="4294939814" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="36" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="43" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="50" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="57" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="64" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="71" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1"/>
+      </SLOTS>
+      <DEVICES>
+        <DEVICE id="5" type="lattice.synth" enabled="1">
+          <PARAMS/>
+          <STATE/>
+        </DEVICE>
+        <DEVICE id="24" type="lattice.eq8" enabled="0">
+          <PARAMS/>
+          <STATE/>
+        </DEVICE>
+        <DEVICE id="25" type="lattice.compressor" enabled="1">
+          <PARAMS comp.threshold="-24.0"/>
+          <STATE/>
+        </DEVICE>
+      </DEVICES>
+    </TRACK>
+    <TRACK id="6" name="2 MIDI" colour="4294944041" volumeDb="-6.0" pan="0.25"
+           mute="0" solo="0" arm="0" tuningId="" noteOffset="0" highNotePolicy="1">
+      <SLOTS>
+        <SLOT hasStopButton="1">
+          <CLIP id="16" name="Clip 1.0" colour="4294944041" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="41" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="48" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="55" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="62" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="69" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="76" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1">
+          <CLIP id="17" name="Clip 1.1" colour="4294944041" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="41" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="48" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="55" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="62" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="69" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="76" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1"/>
+      </SLOTS>
+      <DEVICES>
+        <DEVICE id="7" type="lattice.synth" enabled="1">
+          <PARAMS/>
+          <STATE/>
+        </DEVICE>
+      </DEVICES>
+    </TRACK>
+    <TRACK id="8" name="3 MIDI" colour="4291598631" volumeDb="0.0" pan="0.0"
+           mute="0" solo="0" arm="0" tuningId="" noteOffset="0" highNotePolicy="0">
+      <SLOTS>
+        <SLOT hasStopButton="1">
+          <CLIP id="18" name="Clip 2.0" colour="4291598631" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="46" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="53" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="60" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="67" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="74" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="81" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1">
+          <CLIP id="19" name="Clip 2.1" colour="4291598631" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="46" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="53" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="60" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="67" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="74" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="81" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1"/>
+      </SLOTS>
+      <DEVICES>
+        <DEVICE id="9" type="lattice.synth" enabled="1">
+          <PARAMS/>
+          <STATE/>
+        </DEVICE>
+      </DEVICES>
+    </TRACK>
+    <TRACK id="10" name="4 MIDI" colour="4294440060" volumeDb="0.0" pan="0.0"
+           mute="1" solo="0" arm="0" tuningId="" noteOffset="0" highNotePolicy="0">
+      <SLOTS>
+        <SLOT hasStopButton="1">
+          <CLIP id="20" name="Clip 3.0" colour="4294440060" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="51" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="58" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="65" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="72" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="79" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="38" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1">
+          <CLIP id="21" name="Clip 3.1" colour="4294440060" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="51" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="58" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="65" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="72" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="79" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="38" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="0"/>
+      </SLOTS>
+      <DEVICES>
+        <DEVICE id="27" type="lattice.instrumentRack" enabled="1">
+          <PARAMS/>
+          <STATE macroCount="8">
+            <MACRO index="0" name="Bright"/>
+            <VARIATION name="One" values="0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000,0.00000000000000000"/>
+          </STATE>
+          <CHAINS>
+            <CHAIN id="28" name="Low" volumeDb="0.0" pan="0.0" mute="0" solo="0"
+                   keyLow="0" keyHigh="59" keyFadeLow="0" keyFadeHigh="0">
+              <DEVICES>
+                <DEVICE id="29" type="lattice.synth" enabled="1">
+                  <PARAMS/>
+                  <STATE/>
+                </DEVICE>
+              </DEVICES>
+            </CHAIN>
+          </CHAINS>
+          <MAPPINGS>
+            <MAPPING macro="0" targetDevice="29" parameter="filter.cutoff" minimum="0.2"
+                     maximum="0.8" curve="0.0"/>
+          </MAPPINGS>
+        </DEVICE>
+      </DEVICES>
+    </TRACK>
+    <TRACK id="12" name="5 MIDI" colour="4290771712" volumeDb="0.0" pan="0.0"
+           mute="0" solo="1" arm="0" tuningId="" noteOffset="0" highNotePolicy="0">
+      <SLOTS>
+        <SLOT hasStopButton="1">
+          <CLIP id="22" name="Clip 4.0" colour="4290771712" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="56" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="63" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="70" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="77" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="36" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="43" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1">
+          <CLIP id="23" name="Clip 4.1" colour="4290771712" startMarker="0.0"
+                loopStart="0.0" loopEnd="7.0" looping="1" launchMode="0" quantization="-1"
+                legato="0" followA="0" followB="0" followChanceA="100.0" followTime="3.5">
+            <NOTES>
+              <NOTE pitch="56" start="0.0" length="0.4" velocity="60" muted="0"/>
+              <NOTE pitch="63" start="0.5" length="0.4" velocity="70" muted="0"/>
+              <NOTE pitch="70" start="1.0" length="0.4" velocity="80" muted="0"/>
+              <NOTE pitch="77" start="1.5" length="0.4" velocity="90" muted="0"/>
+              <NOTE pitch="36" start="2.0" length="0.4" velocity="100" muted="0"/>
+              <NOTE pitch="43" start="2.5" length="0.4" velocity="110" muted="1"/>
+            </NOTES>
+          </CLIP>
+        </SLOT>
+        <SLOT hasStopButton="1"/>
+      </SLOTS>
+      <DEVICES>
+        <DEVICE id="31" type="lattice.drumRack" enabled="1">
+          <PARAMS/>
+          <STATE macroCount="8"/>
+          <CHAINS>
+            <CHAIN id="32" name="C2" volumeDb="0.0" pan="0.0" mute="0" solo="0"
+                   receiveNote="36" playNote="60" chokeGroup="2">
+              <DEVICES>
+                <DEVICE id="33" type="lattice.sampler" enabled="1">
+                  <PARAMS sample.mode="1.0" sample.tuning="1.0"/>
+                  <STATE file="Samples/kick.wav"/>
+                </DEVICE>
+              </DEVICES>
+            </CHAIN>
+          </CHAINS>
+          <MAPPINGS/>
+        </DEVICE>
+      </DEVICES>
+    </TRACK>
+  </TRACKS>
+  <SCENES>
+    <SCENE id="1" name="" colour="0" sceneTempo="0.0" sceneTimeSigNum="0"
+           sceneTimeSigDen="0"/>
+    <SCENE id="2" name="Chorus" colour="0" sceneTempo="140.0" sceneTimeSigNum="0"
+           sceneTimeSigDen="0"/>
+    <SCENE id="3" name="" colour="0" sceneTempo="0.0" sceneTimeSigNum="3"
+           sceneTimeSigDen="4"/>
+  </SCENES>
+  <MASTER volumeDb="-1.5" pan="-0.1"/>
+</LIVESET>

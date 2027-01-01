@@ -82,6 +82,7 @@ add_executable(lattice_tests
     ui/WidgetTests.cpp
     ui/AccessibilityTests.cpp
     ui/SnapshotTests.cpp
+    core/SavedSetsTests.cpp
     fuzz/ParserFuzzTests.cpp
     hosting/CrashReportTests.cpp)
 target_include_directories(lattice_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
