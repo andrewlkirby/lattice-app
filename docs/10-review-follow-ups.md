@@ -125,7 +125,7 @@ Everything earlier plans put off, in one list (C2). M7's acceptance run checks i
 | The Repeat launch mode | M2 | Post-MVP (already in M7's list) |
 | "Follow the playing clips" | M4 | Post-MVP |
 | The disk meter | M4 | Post-MVP: nothing streams from disk until audio tracks |
-| The input-latency debug panel | Charter | Post-MVP: the probe's figures are in the tests |
+| The input-latency debug panel | Charter | Done in effect: Preferences' Audio tab shows the probe's figures |
 | Multi-out routing for plugins | M6 (6b) | Post-MVP |
 | macOS audio workgroups | M3 | With the macOS port |
 | Plugins' allocations counted on Windows | M6 (6b) | Dropped: a Windows plugin allocates with its own allocator, out of sight; Linux counts them |

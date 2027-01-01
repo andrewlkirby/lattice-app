@@ -938,6 +938,15 @@ TEST_CASE("A VST3 plugin rests after ten seconds of silence, with the transport 
     const auto out = runAlone(device, tenSeconds + 6400);
     CHECK(device.blocksRested() == before);
     CHECK(*std::max_element(out.end() - 1024, out.end()) > 0.1f);
+    // Held and silent (a slow swell, say), it isn't taken for one with nothing to play.
+    const juce::var silent(0.0);
+    device.applyDocumentValue(0, &silent); // Level
+    const auto quiet = runAlone(device, tenSeconds + 6400);
+    REQUIRE(*std::max_element(quiet.end() - 1024, quiet.end()) == 0.0f);
+    CHECK(device.blocksRested() == before);
+    runAlone(device, 64, {midi(0x80, 69, 0)});
+    runAlone(device, tenSeconds + 128);
+    CHECK(device.blocksRested() > before);
 }
 
 TEST_CASE("The plugin tick calms down when nothing happens, and wakes", "[hosting][plugins][calm]")
