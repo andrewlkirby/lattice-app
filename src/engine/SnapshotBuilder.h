@@ -128,12 +128,15 @@ private:
     static void applyDocument(const juce::ValueTree& deviceNode, StudioDevice& device);
     static void applyChainMix(const juce::ValueTree& chainNode, RackChainState& state);
     void rebuildChain(const juce::ValueTree& owner, TrackCache& cache);
+    /** The track's MIDI To and its hardware profile. */
+    void routeMidiOut(const juce::ValueTree& trackNode, TrackProcessor& processor);
 
     LiveSet& set;
     AudioEngine& engine;
     TuningResolver resolveTuning;
     const DeviceRegistry& registry;
     bool dirty = true;
+    std::uint32_t seenLatencies = 0; // AudioEngine::latencyGeneration()
     std::int64_t autoArm = 0;
     std::unordered_map<std::int64_t, TuningPtr> tuningOverrides; // by track ID
     bool allChainsDirty = true;

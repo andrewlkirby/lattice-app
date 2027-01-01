@@ -11,6 +11,7 @@ void DeviceChainLayout::finalise()
     sidechains.resize(devices.size());
     latencySamples = 0;
     midiPath.clear();
+    hasInstrument = false;
     for (std::size_t i = 0; i < devices.size(); ++i)
     {
         const auto& d = devices[i];
@@ -25,6 +26,7 @@ void DeviceChainLayout::finalise()
         }
         if (d->kind() != DeviceKind::AudioEffect)
             midiPath.push_back(d.get());
+        hasInstrument = hasInstrument || d->switchKind() == DeviceKind::Instrument;
     }
 }
 
@@ -35,7 +37,7 @@ void ChainRunner::prepare(int maxEvents)
 }
 
 std::uint32_t ChainRunner::process(const DeviceChainLayout& chain, float* const* audio, int numSamples, MidiBlock& input,
-                                   const DeviceTimeInfo& time, float* const* preFxTap) noexcept
+                                   const DeviceTimeInfo& time, float* const* preFxTap, MidiBlock* midiAfter) noexcept
 {
     MidiBlock scratch{scratchStorage.data(), static_cast<int>(scratchStorage.size()), 0, 0};
     MidiBlock* in = &input;
@@ -85,6 +87,8 @@ std::uint32_t ChainRunner::process(const DeviceChainLayout& chain, float* const*
     if (preFxTap != nullptr && lastSource == chain.devices.size()) // no instrument: the input is the tap
         for (int ch = 0; ch < 2; ++ch)
             std::copy_n(audio[ch], numSamples, preFxTap[ch]);
+    if (midiAfter != nullptr)
+        *midiAfter = *in;
     const auto lost = input.dropped + scratch.dropped;
     input.dropped = 0;
     return lost;

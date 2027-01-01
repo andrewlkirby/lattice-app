@@ -10,6 +10,14 @@
 #include <objbase.h>
 #include <avrt.h>
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
+#endif
+
 namespace lattice::platform
 {
 
@@ -67,6 +75,55 @@ ScopedAudioDeviceThread::~ScopedAudioDeviceThread()
 bool audioDeviceTypeNeedsMessageThread(const juce::String& typeName)
 {
     return typeName == "ASIO";
+}
+
+struct PreciseWaiter::Impl
+{
+    HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    Impl()
+    {
+        if (timer == nullptr) // before Windows 10 1803
+            timer = CreateWaitableTimerExW(nullptr, nullptr, 0, TIMER_ALL_ACCESS);
+    }
+    ~Impl()
+    {
+        if (event != nullptr)
+            CloseHandle(event);
+        if (timer != nullptr)
+            CloseHandle(timer);
+    }
+    Impl(const Impl&) = delete;
+    Impl& operator=(const Impl&) = delete;
+};
+
+PreciseWaiter::PreciseWaiter() : impl(std::make_unique<Impl>()) {}
+PreciseWaiter::~PreciseWaiter() = default;
+
+void PreciseWaiter::wake() noexcept
+{
+    SetEvent(impl->event);
+}
+
+void PreciseWaiter::waitUntil(double steadySeconds) noexcept
+{
+    if (std::isinf(steadySeconds))
+    {
+        WaitForSingleObject(impl->event, INFINITE);
+        return;
+    }
+    const double left = steadySeconds - std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (left <= 0.0)
+        return;
+    LARGE_INTEGER due;
+    due.QuadPart = -std::max<LONGLONG>(1, static_cast<LONGLONG>(std::min(left, 3600.0) * 1.0e7)); // relative, in 100 ns
+    if (impl->timer == nullptr || SetWaitableTimer(impl->timer, &due, 0, nullptr, nullptr, FALSE) == FALSE)
+    {
+        WaitForSingleObject(impl->event, static_cast<DWORD>(std::min(left, 3600.0) * 1000.0));
+        return;
+    }
+    const HANDLE both[] = {impl->event, impl->timer};
+    WaitForMultipleObjects(2, both, FALSE, INFINITE);
 }
 
 } // namespace lattice::platform

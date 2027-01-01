@@ -261,6 +261,7 @@ add_library(lattice_core STATIC
     src/devices/effects/Reverb.cpp
     src/devices/effects/Saturator.cpp
     src/devices/effects/Utility.cpp
+    src/devices/external/ExternalDevices.cpp
     src/devices/framework/DeviceChain.cpp
     src/devices/framework/DeviceParameter.cpp
     src/devices/framework/DeviceRegistry.cpp
@@ -288,6 +289,9 @@ add_library(lattice_core STATIC
     src/engine/TrackProcessor.cpp
     src/engine/WorkerPool.cpp
     src/engine/Transport.cpp
+    src/engine/midiout/HardwareOut.cpp
+    src/engine/midiout/HardwareProfile.cpp
+    src/engine/midiout/MidiOutputs.cpp
     src/engine/session/ClipData.cpp
     src/engine/session/ClipPlayer.cpp
     src/engine/session/SessionProcessor.cpp

@@ -169,6 +169,7 @@ void AudioEngine::prepare(double newSampleRate, int maxBlockSize)
     toneScratch.assign(block, 0.0f);
     tone.prepare(newSampleRate);
     previewPlayer.prepare(newSampleRate);
+    audioClock.prepare(newSampleRate);
     sessionProcessor.prepare(newSampleRate, static_cast<int>(block));
     stats.reset();
 
@@ -177,9 +178,31 @@ void AudioEngine::prepare(double newSampleRate, int maxBlockSize)
     preparedBlockSize = static_cast<int>(block);
     processors.erase(std::remove_if(processors.begin(), processors.end(), [](const auto& p) { return p.expired(); }),
                      processors.end());
+    bool latencyMoved = false;
     for (const auto& weak : processors)
         if (const auto p = weak.lock())
-            p->prepare(newSampleRate, static_cast<int>(block));
+            latencyMoved = p->prepare(newSampleRate, static_cast<int>(block)) || latencyMoved;
+    if (latencyMoved)
+        latencyChanges.fetch_add(1, std::memory_order_release);
+}
+
+void AudioEngine::setInterface(const InterfaceLayout& layout)
+{
+    RT_ASSERT_NOT_AUDIO_THREAD();
+    const auto mapOf = [](const juce::BigInteger& open) {
+        std::vector<int> map(static_cast<std::size_t>(open.getHighestBit() + 1), -1);
+        int next = 0;
+        for (std::size_t i = 0; i < map.size(); ++i)
+            if (open[static_cast<int>(i)])
+                map[i] = next++;
+        return map;
+    };
+    inputMap = mapOf(layout.inputs);
+    outputMap = mapOf(layout.outputs);
+    inputPointers.assign(inputMap.size(), nullptr);
+    timing.buffer = std::max(0, layout.buffer);
+    timing.inputLatency = std::max(0, layout.inputLatency);
+    timing.outputLatency = std::max(0, layout.outputLatency);
 }
 
 std::shared_ptr<TrackProcessor> AudioEngine::createTrackProcessor(std::int64_t trackId)
@@ -247,7 +270,8 @@ void AudioEngine::noteActivity()
         listener->triggerAsyncUpdate();
 }
 
-void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples, double callbackSeconds) noexcept
+void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples, double callbackSeconds,
+                          const float* const* inputs, int numInputs) noexcept
 {
     // Denormals flush to zero on this thread (FTZ/DAZ), so decaying tails never slow processing.
     const juce::ScopedNoDenormals noDenormals;
@@ -268,11 +292,26 @@ void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples,
     placeLiveInput(numLive, numSamples, callbackSeconds >= 0.0 ? reference : -1.0);
     int nextLive = 0;
 
+    LiveIo io;
+    io.inputs = inputPointers.data();
+    io.numInputs = static_cast<int>(inputPointers.size());
+    io.bufferSeconds = timing.buffer.load(std::memory_order_relaxed) / sampleRate;
+    io.outputSeconds = io.bufferSeconds + timing.outputLatency.load(std::memory_order_relaxed) / sampleRate;
+    io.sends = &externalSends;
+    const double blockSeconds = callbackSeconds >= 0.0 ? audioClock.blockStart(callbackSeconds, numSamples)
+                                                       : static_cast<double>(sessionProcessor.currentSample()) / sampleRate;
+
     // Some drivers deliver blocks larger than the size they announced; render in chunks rather
     // than ever resizing on this thread.
     for (int offset = 0; offset < numSamples; offset += chunkSize)
     {
         const int n = std::min(chunkSize, numSamples - offset);
+        io.chunkSeconds = blockSeconds + offset / sampleRate;
+        for (std::size_t i = 0; i < inputPointers.size(); ++i)
+            inputPointers[i] = inputMap[i] >= 0 && inputMap[i] < numInputs && inputs[inputMap[i]] != nullptr ? inputs[inputMap[i]] + offset : nullptr;
+        for (int ch = 0; ch < numOutputs; ++ch)
+            if (outputs[ch] != nullptr)
+                std::fill_n(outputs[ch] + offset, n, 0.0f);
         {
             const RtShared<EngineSnapshot>::ReadScope scope(snapshots);
             const RtShared<WorkerPool>::ReadScope pool(workers);
@@ -281,8 +320,9 @@ void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples,
             while (nextLive + chunkLive < numLive && liveEvents[static_cast<std::size_t>(nextLive + chunkLive)].sampleOffset < offset + n)
                 liveEvents[static_cast<std::size_t>(nextLive + chunkLive++)].sampleOffset -= offset;
             sessionProcessor.process(scope.get(), commandScratch.data(), numCommands, liveEvents.data() + nextLive,
-                                     chunkLive, n, left.data(), right.data(), pool.get());
+                                     chunkLive, n, left.data(), right.data(), pool.get(), &io);
             nextLive += chunkLive;
+            mixExternalSends(outputs, numOutputs, offset, n); // while the snapshot keeps their devices
         }
         numCommands = 0; // commands belong to the first chunk
 
@@ -312,15 +352,11 @@ void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples,
             if (numOutputs == 1)
             {
                 for (int i = 0; i < n; ++i)
-                    out[i] = 0.5f * (left[static_cast<std::size_t>(i)] + right[static_cast<std::size_t>(i)]);
+                    out[i] += 0.5f * (left[static_cast<std::size_t>(i)] + right[static_cast<std::size_t>(i)]);
             }
             else if (ch < 2)
             {
-                std::copy_n(ch == 0 ? left.data() : right.data(), n, out);
-            }
-            else
-            {
-                std::fill(out, out + n, 0.0f);
+                juce::FloatVectorOperations::add(out, ch == 0 ? left.data() : right.data(), n);
             }
         }
     }
@@ -329,6 +365,19 @@ void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples,
     // output latency comes on top). With the device's clock that is one block for every event.
     for (int i = 0; i < numLive; ++i)
         latency.record((reference - liveArrivals[static_cast<std::size_t>(i)] + livePlaced[static_cast<std::size_t>(i)] / sampleRate) * 1000.0);
+}
+
+void AudioEngine::mixExternalSends(float* const* outputs, int numOutputs, int offset, int numSamples) noexcept
+{
+    for (const auto* s = externalSends.exchange(nullptr, std::memory_order_acquire); s != nullptr; s = s->next)
+        for (int side = 0; side < 2; ++side)
+        {
+            const int channel = s->outputs[side];
+            if (channel < 0 || channel >= static_cast<int>(outputMap.size()) || s->channels[side] == nullptr)
+                continue;
+            if (const int open = outputMap[static_cast<std::size_t>(channel)]; open >= 0 && open < numOutputs && outputs[open] != nullptr)
+                juce::FloatVectorOperations::add(outputs[open] + offset, s->channels[side], numSamples);
+        }
 }
 
 void AudioEngine::placeLiveInput(int numLive, int numSamples, double callbackSeconds) noexcept
@@ -372,12 +421,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputs, i
                                                    float* const* outputs, int numOutputs, int numSamples,
                                                    const juce::AudioIODeviceCallbackContext& context)
 {
-    juce::ignoreUnused(inputs, numInputs, context);
+    juce::ignoreUnused(context);
     const rt::ScopedAudioThread audioThread;
     LATTICE_ZONE("audio callback");
 
     const auto start = std::chrono::steady_clock::now();
-    process(outputs, numOutputs, numSamples, std::chrono::duration<double>(start.time_since_epoch()).count());
+    process(outputs, numOutputs, numSamples, std::chrono::duration<double>(start.time_since_epoch()).count(), inputs,
+            inputs != nullptr ? numInputs : 0);
     const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 
     // Counted before the tap is read, so setOutputTap() can tell when the old one is free.
@@ -391,11 +441,20 @@ void AudioEngine::audioDeviceIOCallbackWithContext(const float* const* inputs, i
 
 void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 {
-    prepare(device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples());
+    InterfaceLayout layout;
+    layout.inputs = device->getActiveInputChannels();
+    layout.outputs = device->getActiveOutputChannels();
+    layout.buffer = device->getCurrentBufferSizeSamples();
+    layout.inputLatency = device->getInputLatencyInSamples();
+    layout.outputLatency = device->getOutputLatencyInSamples();
+    setInterface(layout);
+    prepare(device->getCurrentSampleRate(), layout.buffer);
+    noteActivity(); // delay compensation may have changed with the device
 }
 
 void AudioEngine::audioDeviceStopped()
 {
+    midiOuts.endAllNotes(); // no callback will end them
 }
 
 std::uint8_t AudioEngine::midiSourceFor(const juce::String& inputIdentifier)

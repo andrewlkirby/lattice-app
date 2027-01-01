@@ -112,6 +112,9 @@ public:
         mostly live elsewhere (a plugin's, in its own state) overrides it. */
     virtual void applyDocumentValue(int index, const juce::var* documentValue);
 
+    /** Message thread: the track's tuning may be another (an external synth is told). */
+    virtual void tuningMayHaveChanged() {}
+
     /** How the on/off switch treats the device: racks act as an instrument or an audio effect. */
     virtual DeviceKind switchKind() const noexcept { return deviceKind; }
 

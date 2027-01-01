@@ -7,6 +7,7 @@
 #include <juce_core/juce_core.h>
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -59,6 +60,29 @@ private:
     on Windows the MMCSS "Pro Audio" task (juce::Thread's real-time start sets the priority
     elsewhere). Returns false if that wasn't possible. */
 bool joinProAudioClass();
+
+/** Lets one thread sleep until a moment or until another wakes it, whichever comes first, as
+    precisely as the OS allows (the MIDI output threads, docs/07-m6-plugins-external.md, 6d): a
+    high-resolution waitable timer on Windows, sem_clockwait on Linux, a Mach semaphore on macOS. */
+class PreciseWaiter
+{
+public:
+    PreciseWaiter();
+    ~PreciseWaiter();
+    PreciseWaiter(const PreciseWaiter&) = delete;
+    PreciseWaiter& operator=(const PreciseWaiter&) = delete;
+
+    /** Any thread, the audio thread included: never waits. A wake with nobody waiting ends the next
+        wait at once. */
+    void wake() noexcept;
+    /** One thread: returns at `steadySeconds` (std::chrono::steady_clock's time), or when woken.
+        Infinity waits for a wake only. */
+    void waitUntil(double steadySeconds) noexcept;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
 
 /** True if this device type must be opened on the message thread (e.g. ASIO drivers, which are
     single-threaded COM objects bound to the thread that creates them). */

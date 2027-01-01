@@ -78,6 +78,10 @@ inline const juce::Identifier folded{"folded"};   // a group track shown folded 
 inline const juce::Identifier midiInput{"midiInput"};     // "" all inputs, "computer", or an input's identifier
 inline const juce::Identifier midiChannel{"midiChannel"}; // 0 all channels, or 1-16
 inline const juce::Identifier monitoring{"monitoring"};   // Monitoring
+// Where the track's MIDI goes when it has no instrument (M6, 6d). How that synth is retuned is a
+// HARDWARE child of the track (HardwareProfile).
+inline const juce::Identifier midiOutput{"midiOutput"};               // a MIDI output's name; absent or "": none
+inline const juce::Identifier midiOutputChannel{"midiOutputChannel"}; // 1-16
 
 // Return track (also id, name, colour, volumeDb, pan, mute, solo) and send
 inline const juce::Identifier preFader{"preFader"};
@@ -340,6 +344,10 @@ public:
     /** 0 for every channel, or 1-16. */
     void setTrackMidiChannel(int index, int channel);
     void setTrackMonitoring(int index, Monitoring monitoring);
+    /** Where its MIDI goes when it has no instrument: a MIDI output's name ("": nowhere), and a
+        channel, 1-16. */
+    void setTrackMidiOutput(int index, const juce::String& portName);
+    void setTrackMidiOutputChannel(int index, int channel);
     static constexpr auto computerKeyboardInput = "computer";
 
     juce::ValueTree master() const;

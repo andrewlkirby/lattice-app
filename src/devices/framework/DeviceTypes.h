@@ -3,11 +3,13 @@
 #include "core/RealtimeCheck.h"
 #include "engine/MidiInputQueue.h"
 
+#include <atomic>
 #include <cstdint>
 
 namespace lattice
 {
 
+class MidiOutputs;
 class TrackTuning;
 class SamplePool;
 
@@ -107,6 +109,55 @@ struct SidechainLookup
     virtual const float* const* channels(const SidechainRoute& route) const noexcept = 0;
 };
 
+/** Audio a device sends straight to outputs of the audio interface (an outboard effect's), from the
+    chunk's start. It belongs to the device and is in the engine's list for one chunk. */
+struct ExternalSend
+{
+    const float* channels[2] = {nullptr, nullptr};
+    int outputs[2] = {-1, -1}; // the interface's output channels, from 0; -1: none
+    ExternalSend* next = nullptr;
+};
+
+/** The outside world during one chunk (docs/07-m6-plugins-external.md, 6d): the audio interface's
+    inputs and outputs, and when things happen on the steady clock, for timing MIDI that leaves the
+    computer. */
+struct LiveIo
+{
+    /** By the interface's channel number; null where a channel isn't open. From the chunk's start. */
+    const float* const* inputs = nullptr;
+    int numInputs = 0;
+    double chunkSeconds = 0.0;  // when the chunk starts being computed (without the callbacks' jitter)
+    double bufferSeconds = 0.0; // the interface's buffer
+    double outputSeconds = 0.0; // from then until the chunk's first sample is heard
+    std::atomic<ExternalSend*>* sends = nullptr;
+
+    const float* input(int channel) const noexcept { return channel >= 0 && channel < numInputs ? inputs[channel] : nullptr; }
+
+    /** Any of the engine's threads: these outputs get this audio as well, once the chunk is done. */
+    void send(ExternalSend& s) const noexcept LATTICE_NONBLOCKING
+    {
+        if (sends == nullptr)
+            return;
+        s.next = sends->load(std::memory_order_relaxed);
+        while (!sends->compare_exchange_weak(s.next, &s, std::memory_order_release, std::memory_order_relaxed))
+        {
+        }
+    }
+};
+
+/** The audio interface's delays in samples, as its driver reports them (0 with none open). Written
+    before devices are prepared for it, so a device reads them in prepare(). */
+struct InterfaceTiming
+{
+    std::atomic<int> buffer{0}, inputLatency{0}, outputLatency{0};
+
+    /** What goes out as MIDI one buffer after it's computed (the soonest that's steady) comes back
+        in, as audio, this much later; the synth's own delay comes on top. */
+    int midiRoundTrip() const noexcept { return 2 * buffer.load() + inputLatency.load(); }
+    /** The same for audio sent out of the interface. */
+    int audioRoundTrip() const noexcept { return 2 * buffer.load() + outputLatency.load() + inputLatency.load(); }
+};
+
 /** Musical time for one block, as devices see it. While the transport is stopped, beatAtStart is
     a free-running beat at the current tempo, so tempo-synced devices (LFOs, delays, the
     arpeggiator) keep working. */
@@ -124,7 +175,9 @@ struct DeviceTimeInfo
     bool playing = false;
     bool recording = false; // the session records: a clip is recorded, or overdub is on
     const SidechainLookup* sidechains = nullptr; // the engine's; null outside it
-    int sidechainOffset = 0;                     // where this block starts in the sources' buffers
+    int sidechainOffset = 0;                     // where this block starts in the chunk (the sources' buffers, io)
+    const LiveIo* io = nullptr;                  // the engine's; null outside it
+    double mixDelaySeconds = 0.0; // how much later than it's computed the mix plays this block: delay compensation
 
     double beatAt(int offset) const noexcept { return beatAtStart + offset / samplesPerBeat; }
 };
@@ -146,6 +199,8 @@ struct DeviceCreateContext
 {
     const TrackTuning* tuning = nullptr; // the track's tuning; outlives the device
     SamplePool* samples = nullptr;       // the shared sample pool (3b)
+    MidiOutputs* midiOutputs = nullptr;  // the computer's MIDI outputs (6d); null: none
+    const InterfaceTiming* interfaceTiming = nullptr; // outlives the device; null: no interface
 };
 
 } // namespace lattice

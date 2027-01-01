@@ -19,13 +19,28 @@ using control::generic::SurfaceDefinition;
 
 namespace
 {
+/** A surface's output: the engine's MidiOutputs keeps it from the tracks while it lives. */
 class PortSender final : public MidiSender
 {
 public:
-    explicit PortSender(std::unique_ptr<juce::MidiOutput> o) : port(std::move(o)) {}
+    PortSender(AudioEngine& e, const juce::MidiDeviceInfo& device) : engine(e), name(device.name)
+    {
+        engine.midiOutputs().reserve(name);
+        port = juce::MidiOutput::openDevice(device.identifier);
+    }
+    ~PortSender() override
+    {
+        port.reset();
+        engine.midiOutputs().release(name);
+    }
+    PortSender(const PortSender&) = delete;
+    PortSender& operator=(const PortSender&) = delete;
+    bool isOpen() const noexcept { return port != nullptr; }
     void send(const juce::MidiMessage& m) override { port->sendMessageNow(m); }
 
 private:
+    AudioEngine& engine;
+    const juce::String name;
     std::unique_ptr<juce::MidiOutput> port;
 };
 
@@ -43,8 +58,10 @@ public:
     juce::Array<juce::MidiDeviceInfo> outputs() const override { return juce::MidiOutput::getAvailableDevices(); }
     std::unique_ptr<MidiSender> openOutput(const juce::String& identifier) override
     {
-        if (auto o = juce::MidiOutput::openDevice(identifier))
-            return std::make_unique<PortSender>(std::move(o));
+        for (const auto& d : outputs())
+            if (d.identifier == identifier)
+                if (auto sender = std::make_unique<PortSender>(engine, d); sender->isOpen())
+                    return sender;
         return nullptr;
     }
     void setInputOpen(const juce::String& identifier, bool open) override

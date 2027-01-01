@@ -8,6 +8,8 @@
 #include "engine/EngineCommands.h"
 #include "engine/EngineSnapshot.h"
 #include "engine/MidiInputQueue.h"
+#include "engine/midiout/AudioClock.h"
+#include "engine/midiout/MidiOutputs.h"
 #include "engine/WorkerPool.h"
 #include "engine/PreviewPlayer.h"
 #include "engine/TestToneSource.h"
@@ -83,6 +85,20 @@ public:
     bool isSurfaceInput(const juce::String& inputIdentifier) const;
     /** What a MIDI input callback does with a message (an input's identifier; tests call it). */
     void receiveMidi(const juce::String& inputIdentifier, const juce::MidiMessage& message);
+    /** The computer's MIDI outputs, for tracks and devices that play hardware (docs/07, 6d). None
+        until they're given a backend (the app's: MidiOutBackend::system()). */
+    MidiOutputs& midiOutputs() noexcept { return midiOuts; }
+
+    /** What's open on the audio interface, and its delays. */
+    struct InterfaceLayout
+    {
+        juce::BigInteger inputs, outputs; // the channels open, by the interface's numbering
+        int buffer = 0, inputLatency = 0, outputLatency = 0; // samples
+    };
+    /** While no audio runs: set when a device starts (tests say what they pretend to have). */
+    void setInterface(const InterfaceLayout& layout);
+    const InterfaceTiming& interfaceTiming() const noexcept { return timing; }
+
     AudioCallbackStats& callbackStats() noexcept { return stats; }
     /** Input latency probe: MIDI arrival to the end of the callback that plays it. */
     LatencyStats& inputLatency() noexcept { return latency; }
@@ -151,6 +167,9 @@ public:
     std::shared_ptr<TrackProcessor> createTrackProcessor(std::int64_t trackId);
 
     /** The sample rate and block size devices are prepared for (message thread). */
+    /** Goes up when new device settings changed some chain's latency: the snapshot's delays have to
+        be worked out again (SnapshotBuilder). */
+    std::uint32_t latencyGeneration() const noexcept { return latencyChanges.load(std::memory_order_acquire); }
     double deviceSampleRate() const noexcept { return preparedSampleRate; }
     int deviceBlockSize() const noexcept { return preparedBlockSize; }
 
@@ -186,9 +205,10 @@ public:
     /** Audio thread (or a test). Fills every non-null output channel with numSamples samples.
         callbackSeconds: when the callback started, on MidiInputQueue::nowSeconds()'s clock. Live
         MIDI then plays at the sample its arrival time gives, one block after it arrived; without
-        it (-1, offline), live MIDI plays at the block's start. */
-    void process(float* const* outputs, int numOutputs, int numSamples, double callbackSeconds = -1.0) noexcept
-        LATTICE_NONBLOCKING;
+        it (-1, offline), live MIDI plays at the block's start, and MIDI sent out is due at its
+        sample's time from 0. inputs: the open input channels' audio, in order. */
+    void process(float* const* outputs, int numOutputs, int numSamples, double callbackSeconds = -1.0,
+                 const float* const* inputs = nullptr, int numInputs = 0) noexcept LATTICE_NONBLOCKING;
 
     // juce::AudioIODeviceCallback
     void audioDeviceIOCallbackWithContext(const float* const* inputs, int numInputs, float* const* outputs,
@@ -204,6 +224,8 @@ public:
 
 private:
     void handleIncomingMidiMessage(juce::MidiInput* source, const juce::MidiMessage& message) override;
+    /** Adds what devices sent straight to interface outputs (LiveIo::send) to the callback's. */
+    void mixExternalSends(float* const* outputs, int numOutputs, int offset, int numSamples) noexcept LATTICE_NONBLOCKING;
     void placeLiveInput(int numLive, int numSamples, double callbackSeconds) noexcept LATTICE_NONBLOCKING;
 
     std::mutex midiSourcesLock;
@@ -215,6 +237,13 @@ private:
     juce::AudioDeviceManager deviceManager;
     TestToneSource tone;
     PreviewPlayer previewPlayer;
+    MidiOutputs midiOuts; // before the track processors, which use it until they go
+    InterfaceTiming timing;
+    AudioClock audioClock;
+    std::vector<int> inputMap, outputMap; // by the interface's channel: its index among the open ones, or -1
+    std::vector<const float*> inputPointers;
+    std::atomic<ExternalSend*> externalSends{nullptr};
+    std::atomic<std::uint32_t> latencyChanges{0};
     AudioCallbackStats stats;
     LatencyStats latency;
     mutable std::mutex remoteLock; // MIDI threads and the message thread; never the audio thread

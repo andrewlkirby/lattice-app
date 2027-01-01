@@ -42,6 +42,7 @@ const std::vector<Range>& ranges()
         {ids::track, ids::bendRangeSteps, 0, LiveSet::maxBendRangeSteps, LiveSet::defaultBendRangeSteps},
         {ids::track, ids::midiChannel, 0, 16, 0},
         {ids::track, ids::monitoring, 0, 2, 0},
+        {ids::track, ids::midiOutputChannel, 1, 16, 1},
         {ids::returnTrack, ids::volumeDb, dbLow, dbHigh, 0.0},
         {ids::returnTrack, ids::pan, -1, 1, 0},
         {ids::send, ids::levelDb, dbLow, dbHigh, dbLow},

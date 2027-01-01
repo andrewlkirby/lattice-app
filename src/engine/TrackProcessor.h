@@ -5,6 +5,7 @@
 #include "core/SettledShared.h"
 #include "devices/dsp/DelayLine.h"
 #include "devices/framework/DeviceChain.h"
+#include "engine/midiout/HardwareOut.h"
 #include "engine/session/ClipPlayer.h"
 #include "tuning/TrackTuning.h"
 
@@ -111,8 +112,8 @@ public:
     TrackTuning& tuning() noexcept { return trackTuning; }
 
     /** Not on the audio thread (and not while the audio thread uses this track). Also prepares
-        every device in the chain. */
-    void prepare(double sampleRate, int maxBlockSize);
+        every device in the chain. True if the chain's latency is another than before. */
+    bool prepare(double sampleRate, int maxBlockSize);
     bool isPrepared() const noexcept { return preparedBlockSize > 0; }
 
     /** Message thread, with the devices already prepared (AudioEngine::installChain does both under
@@ -124,6 +125,13 @@ public:
     void collectGarbage();
     /** Message thread. Chain versions not yet freed (for tests). */
     std::size_t chainVersions() const noexcept { return chains.versionCount(); }
+
+    /** Message thread. Where the track's MIDI goes when it has no instrument (docs/07, 6d). */
+    HardwareOut& midiOut() noexcept { return hardware; }
+    const HardwareOut& midiOut() const noexcept { return hardware; }
+    /** Any thread. How much later than its own output the mix is heard (samples): MIDI sent out
+        waits for it, so the hardware plays in time with the other tracks. */
+    void setMidiOutDelay(int samples) noexcept { midiOutDelay.store(samples, std::memory_order_relaxed); }
 
     /** Any thread. The last note-on the chain received, or -1 (for the play panel's readout). */
     int lastNoteOn() const noexcept { return lastNote.load(std::memory_order_relaxed); }
@@ -213,6 +221,8 @@ private:
 
     const std::int64_t id;
     TrackTuning trackTuning;
+    HardwareOut hardware{trackTuning};
+    std::atomic<int> midiOutDelay{0};
     SettledShared<DeviceChainLayout> chains;
     TrackSessionState state;
 

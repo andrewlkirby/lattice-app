@@ -7,6 +7,7 @@
 #include "devices/effects/Reverb.h"
 #include "devices/effects/Saturator.h"
 #include "devices/effects/Utility.h"
+#include "devices/external/ExternalDevices.h"
 #include "devices/framework/DeviceRegistry.h"
 #include "devices/framework/PluginTypes.h"
 #include "devices/instruments/Sampler.h"
@@ -72,6 +73,13 @@ void registerBuiltinDevices(DeviceRegistry& registry)
                   [](const DeviceCreateContext&) -> std::unique_ptr<StudioDevice> { return std::make_unique<SaturatorDevice>(); }});
     registry.add({UtilityDevice::typeId, "Utility", "Audio Effects", DeviceKind::AudioEffect, false,
                   [](const DeviceCreateContext&) -> std::unique_ptr<StudioDevice> { return std::make_unique<UtilityDevice>(); }});
+    registry.add({ExternalInstrumentDevice::typeId, "External Instrument", "Instruments", DeviceKind::Instrument, false,
+                  [](const DeviceCreateContext& c) -> std::unique_ptr<StudioDevice> {
+                      jassert(c.tuning != nullptr);
+                      return std::make_unique<ExternalInstrumentDevice>(c);
+                  }});
+    registry.add({ExternalEffectDevice::typeId, "External Audio Effect", "Audio Effects", DeviceKind::AudioEffect, false,
+                  [](const DeviceCreateContext& c) -> std::unique_ptr<StudioDevice> { return std::make_unique<ExternalEffectDevice>(c); }});
     registry.add({TestSynthDevice::typeId, "Test Synth", "Instruments", DeviceKind::Instrument, true,
                   [](const DeviceCreateContext& c) -> std::unique_ptr<StudioDevice> {
                       jassert(c.tuning != nullptr);

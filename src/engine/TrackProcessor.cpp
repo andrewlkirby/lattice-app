@@ -23,11 +23,13 @@ TrackProcessor::TrackProcessor(std::int64_t trackId) : id(trackId)
 
 TrackProcessor::~TrackProcessor() = default;
 
-void TrackProcessor::prepare(double sampleRate, int maxBlockSize)
+bool TrackProcessor::prepare(double sampleRate, int maxBlockSize)
 {
     RT_ASSERT_NOT_AUDIO_THREAD();
     maxBlockSize = std::max(maxBlockSize, 1);
     trackTuning.setSampleRate(sampleRate);
+    hardware.prepare(sampleRate);
+    const int latencyBefore = latencySamples();
 
     // The audio thread isn't running this track now. Re-prepare the devices; their latencies may
     // depend on the sample rate, so the chain is republished with them, and nothing older is in use.
@@ -40,6 +42,7 @@ void TrackProcessor::prepare(double sampleRate, int maxBlockSize)
         });
         auto updated = std::make_shared<DeviceChainLayout>(*chain);
         updated->finalise();
+        publishedLatency.store(updated->latencySamples, std::memory_order_relaxed);
         chains.publish(std::move(updated));
     }
     chains.resetReader();
@@ -84,6 +87,7 @@ void TrackProcessor::prepare(double sampleRate, int maxBlockSize)
     // A device restart ends whatever was playing; the scheduler starts from a clean state.
     state = TrackSessionState{};
     preparedBlockSize = maxBlockSize;
+    return latencySamples() != latencyBefore;
 }
 
 void TrackProcessor::setChain(std::shared_ptr<const DeviceChainLayout> chain)
@@ -129,8 +133,11 @@ void TrackProcessor::switchChain(const ChainVersion* next) noexcept
     // A different MIDI path (a MIDI effect or instrument added, removed or moved) could leave notes
     // hanging in devices that stay: release them.
     if (before != nullptr && after != nullptr && before->midiPath != after->midiPath)
+    {
         for (const auto* device : after->midiPath)
             const_cast<StudioDevice*>(device)->releaseAllNotes();
+        hardware.endNotes();
+    }
 }
 
 void TrackProcessor::applyChainFade(int numSamples) noexcept
@@ -191,12 +198,15 @@ void TrackProcessor::reportEvents(int numSamples) noexcept
     }
 }
 
-void TrackProcessor::renderChain(int numSamples, const DeviceTimeInfo& time, const float* const* input,
+void TrackProcessor::renderChain(int numSamples, const DeviceTimeInfo& blockTime, const float* const* input,
                                  int compensation) noexcept
 {
     numSamples = std::min(numSamples, preparedBlockSize);
     if (numSamples <= 0)
         return;
+
+    DeviceTimeInfo time = blockTime;
+    time.mixDelaySeconds = midiOutDelay.load(std::memory_order_relaxed) / time.sampleRate;
 
     MidiBlock midiInput{sink.events, sink.capacity, sink.count, 0};
     sink.count = 0; // consumed: a processor without a scheduler (a return, the master) starts empty
@@ -221,10 +231,11 @@ void TrackProcessor::renderChain(int numSamples, const DeviceTimeInfo& time, con
             std::fill_n(chainChannels[ch], numSamples, 0.0f);
     }
     const bool wantTap = tapWanted.load(std::memory_order_relaxed);
+    MidiBlock toHardware = midiInput; // what its MIDI effects leave of it, if it has any
     if (activeChain != nullptr && activeChain->object != nullptr)
     {
         if (const auto lost = runner.process(*activeChain->object, chainChannels, numSamples, midiInput, time,
-                                             wantTap ? tapChannels : nullptr);
+                                             wantTap ? tapChannels : nullptr, &toHardware);
             lost > 0)
             dropped.fetch_add(lost, std::memory_order_relaxed);
     }
@@ -233,6 +244,14 @@ void TrackProcessor::renderChain(int numSamples, const DeviceTimeInfo& time, con
         for (int ch = 0; ch < 2; ++ch)
             std::copy_n(chainChannels[ch], numSamples, tapChannels[ch]);
     }
+
+    // With no instrument, the MIDI goes to the track's MIDI output.
+    if (const bool played = activeChain != nullptr && activeChain->object != nullptr && activeChain->object->hasInstrument; played)
+        toHardware.count = 0;
+    const double firstDue = time.io != nullptr
+                                ? time.io->chunkSeconds + time.io->outputSeconds + time.mixDelaySeconds
+                                : static_cast<double>(time.blockStartSample) / time.sampleRate;
+    hardware.process(toHardware.events, toHardware.count, numSamples, firstDue);
 
     applyChainFade(numSamples);
     if (chainFade == ChainFade::Out && chainGain <= 0.0f)

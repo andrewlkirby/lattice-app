@@ -34,6 +34,7 @@ add_executable(lattice_tests
     devices/ChainEditingTests.cpp
     devices/DspTests.cpp
     devices/EffectTests.cpp
+    devices/ExternalDeviceTests.cpp
     devices/FrameworkTests.cpp
     devices/MidiEffectTests.cpp
     devices/PresetTests.cpp
@@ -45,6 +46,7 @@ add_executable(lattice_tests
     engine/AudioEngineTests.cpp
     engine/GroupTrackEngineTests.cpp
     engine/LiveInputTests.cpp
+    engine/MidiOutTests.cpp
     engine/MixerRoutingTests.cpp
     engine/ParallelProcessingTests.cpp
     engine/SessionEngineTests.cpp

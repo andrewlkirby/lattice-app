@@ -262,7 +262,7 @@ double SessionProcessor::nextRandom() noexcept
 
 void SessionProcessor::process(const EngineSnapshot* snapshot, const EngineCommand* commands, int numCommands,
                                const TimedMidi* liveInput, int numLiveInput, int numSamples, float* left,
-                               float* right, const WorkerPool* pool) noexcept
+                               float* right, const WorkerPool* pool, const LiveIo* io) noexcept
 {
     numSamples = std::min(numSamples, maxBlock);
     std::fill(left, left + numSamples, 0.0f);
@@ -299,6 +299,7 @@ void SessionProcessor::process(const EngineSnapshot* snapshot, const EngineComma
     // Devices see the transport as it is at the chunk's start (after commands applied there).
     DeviceTimeInfo time;
     time.sampleRate = sampleRate;
+    time.io = io;
     time.tempo = clock.tempo();
     time.samplesPerBeat = clock.samplesPerBeat();
     time.playing = clock.isPlaying();

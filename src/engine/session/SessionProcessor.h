@@ -55,7 +55,7 @@ public:
     /** Audio thread. numSamples must not exceed the prepared block size. Fills left/right. */
     void process(const EngineSnapshot* snapshot, const EngineCommand* commands, int numCommands,
                  const TimedMidi* liveInput, int numLiveInput, int numSamples, float* left, float* right,
-                 const WorkerPool* pool = nullptr) noexcept LATTICE_NONBLOCKING;
+                 const WorkerPool* pool = nullptr, const LiveIo* io = nullptr) noexcept LATTICE_NONBLOCKING;
 
     /** Any thread. */
     TransportState transportState() const noexcept { return published.load(); }

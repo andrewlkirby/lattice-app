@@ -173,14 +173,23 @@ void SnapshotBuilder::forwardParameter(const juce::ValueTree& values, const juce
     auto* device = deviceFor(LiveSet::idOf(values.getParent()));
     if (device == nullptr)
         return; // not built yet: it reads the document when it is
+    const int latency = device->latencySamples();
     if (const int index = device->parameterIndex(parameterId.toString()); index >= 0)
         device->applyDocumentValue(index, values.getPropertyPointer(parameterId));
+    if (device->latencySamples() != latency) // an external device's: delay compensation follows
+        refreshDevice(LiveSet::idOf(values.getParent()));
 }
 
 void SnapshotBuilder::forwardState(const juce::ValueTree& stateNode)
 {
-    if (auto* device = deviceFor(LiveSet::idOf(stateNode.getParent())))
+    const auto deviceId = LiveSet::idOf(stateNode.getParent());
+    if (auto* device = deviceFor(deviceId))
+    {
+        const int latency = device->latencySamples();
         device->setState(stateNode);
+        if (device->latencySamples() != latency)
+            refreshDevice(deviceId);
+    }
 }
 
 void SnapshotBuilder::applyDocument(const juce::ValueTree& deviceNode, StudioDevice& device)
@@ -325,6 +334,8 @@ void SnapshotBuilder::rebuildChain(const juce::ValueTree& owner, TrackCache& cac
     ChainBuild build;
     build.cache = &cache;
     build.context.tuning = &cache.processor->tuning();
+    build.context.midiOutputs = &engine.midiOutputs();
+    build.context.interfaceTiming = &engine.interfaceTiming();
     buildChain(LiveSet::chainOf(owner), *layout, build, 0);
     cache.devices = std::move(build.kept);
     cache.rackChains = std::move(build.keptChains);
@@ -340,6 +351,21 @@ void SnapshotBuilder::rebuildChain(const juce::ValueTree& owner, TrackCache& cac
         return;
 
     engine.installChain(*cache.processor, build.fresh, build.freshChains, std::move(layout));
+}
+
+void SnapshotBuilder::routeMidiOut(const juce::ValueTree& trackNode, TrackProcessor& processor)
+{
+    HardwareOut::Route route;
+    // With an instrument on the track nothing is sent, and its port isn't held open.
+    if (const auto chain = processor.chain(); chain == nullptr || !chain->hasInstrument)
+        route.port = trackNode[ids::midiOutput].toString();
+    if (route.port.isNotEmpty())
+    {
+        route.channel = trackNode.getProperty(ids::midiOutputChannel, 1);
+        route.profile = HardwareProfile::fromTree(trackNode.getChildWithName(HardwareProfile::nodeType));
+    }
+    processor.midiOut().setOutputs(&engine.midiOutputs());
+    processor.midiOut().setRoute(route);
 }
 
 void SnapshotBuilder::setTuningOverride(std::int64_t trackId, TuningPtr tuning)
@@ -465,6 +491,8 @@ void SnapshotBuilder::rebuildNow()
         cache.processor->tuning().setBendRangeSteps(static_cast<float>(LiveSet::bendRangeStepsOf(trackNode)));
         if (chainDirty)
             rebuildChain(trackNode, cache);
+        if (!LiveSet::isGroup(trackNode))
+            routeMidiOut(trackNode, *cache.processor);
 
         ts.processor = cache.processor;
         const float gain = gainFromDb(trackNode[ids::volumeDb]);
@@ -663,6 +691,11 @@ void SnapshotBuilder::rebuildNow()
         rs.compensation = slowestReturn - rs.processor->latencySamples();
     snapshot->masterInputDelay = slowestReturn;
 
+    // MIDI sent out of the computer waits as long as the slowest path to the master, and through it.
+    const int mixDelay = slowestTrack + slowestReturn + snapshot->master->latencySamples();
+    for (const auto& ts : snapshot->tracks)
+        ts.processor->setMidiOutDelay(snapshot->reducedLatencyWhenMonitoring && ts.arm ? 0 : mixDelay);
+
     // Processing levels from the sidechains: a track comes after every track it listens to. Tracks
     // caught in a loop (the editor refuses those) go last, so nothing waits forever.
     {
@@ -741,6 +774,14 @@ void SnapshotBuilder::rebuildNow()
         for (const auto& [deviceId, device] : cache.devices)
             deviceIndex[deviceId] = device.get();
 
+    // Hardware synths that are told the tuning (MTS) hear of a new one.
+    for (const auto& [trackId, cache] : tracks)
+    {
+        cache.processor->midiOut().followTuning();
+        for (const auto& [deviceId, device] : cache.devices)
+            device->tuningMayHaveChanged();
+    }
+
     engine.publishSnapshot(std::move(snapshot));
     if (onPublished)
         onPublished();
@@ -749,6 +790,12 @@ void SnapshotBuilder::rebuildNow()
 void SnapshotBuilder::collectGarbage()
 {
     engine.collectGarbage();
+    // The audio device came back with other settings, and some latency with it: new delays.
+    if (const auto now = engine.latencyGeneration(); now != seenLatencies)
+    {
+        seenLatencies = now;
+        invalidate();
+    }
     for (auto& [id, cache] : tracks)
         cache.processor->collectGarbage();
 }

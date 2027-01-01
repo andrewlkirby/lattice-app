@@ -964,6 +964,16 @@ void LiveSet::setTrackMonitoring(int index, Monitoring m)
     track(index).setProperty(ids::monitoring, static_cast<int>(m), undo);
 }
 
+void LiveSet::setTrackMidiOutput(int index, const juce::String& portName)
+{
+    track(index).setProperty(ids::midiOutput, portName, undo);
+}
+
+void LiveSet::setTrackMidiOutputChannel(int index, int channel)
+{
+    track(index).setProperty(ids::midiOutputChannel, juce::jlimit(1, 16, channel), undo);
+}
+
 void LiveSet::setTrackHighNotePolicy(int index, int policy)
 {
     track(index).setProperty(ids::highNotePolicy, juce::jlimit(0, 1, policy), undo);

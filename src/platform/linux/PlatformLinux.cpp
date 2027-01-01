@@ -6,6 +6,9 @@
 #include <sstream>
 #include <unistd.h>
 
+#include <cmath>
+#include <semaphore.h>
+
 namespace lattice::platform
 {
 
@@ -71,6 +74,41 @@ bool joinProAudioClass()
 bool audioDeviceTypeNeedsMessageThread(const juce::String&)
 {
     return false;
+}
+
+struct PreciseWaiter::Impl
+{
+    sem_t semaphore{};
+    Impl() { sem_init(&semaphore, 0, 0); }
+    ~Impl() { sem_destroy(&semaphore); }
+    Impl(const Impl&) = delete;
+    Impl& operator=(const Impl&) = delete;
+};
+
+PreciseWaiter::PreciseWaiter() : impl(std::make_unique<Impl>()) {}
+PreciseWaiter::~PreciseWaiter() = default;
+
+void PreciseWaiter::wake() noexcept
+{
+    sem_post(&impl->semaphore);
+}
+
+void PreciseWaiter::waitUntil(double steadySeconds) noexcept
+{
+    if (std::isinf(steadySeconds))
+        sem_wait(&impl->semaphore);
+    else
+    {
+        // steady_clock is CLOCK_MONOTONIC.
+        const double whole = std::floor(std::max(0.0, steadySeconds));
+        timespec at{};
+        at.tv_sec = static_cast<time_t>(whole);
+        at.tv_nsec = static_cast<long>((std::max(0.0, steadySeconds) - whole) * 1.0e9);
+        sem_clockwait(&impl->semaphore, CLOCK_MONOTONIC, &at);
+    }
+    while (sem_trywait(&impl->semaphore) == 0) // several wakes are one
+    {
+    }
 }
 
 } // namespace lattice::platform
