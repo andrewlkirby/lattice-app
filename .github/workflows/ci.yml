@@ -78,6 +78,6 @@ jobs:
       - name: Configure
         run: cmake --preset macos-release -DLATTICE_WARNINGS_AS_ERRORS=ON
       - name: Build
-        run: cmake --build --preset macos-release
+        run: cmake --build --preset macos-release -- -k 0 # every error, not just the first
       - name: Test
         run: ctest --preset macos-release

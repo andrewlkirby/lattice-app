@@ -9,6 +9,7 @@
 #include "ui/device/panels/PanelKit.h"
 #include "ui/theme/LatticeLookAndFeel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <deque>
 
@@ -675,7 +676,7 @@ protected:
         const auto& t = themeOf(*this);
         juce::Path p;
         p.startNewSubPath(area.getTopRight());
-        const float step = area.getWidth() / static_cast<float>(juce::jmax<std::size_t>(1, history.size() - 1));
+        const float step = area.getWidth() / static_cast<float>(std::max<std::size_t>(1, history.size() - 1));
         for (std::size_t i = history.size(); i-- > 0;)
         {
             const float x = area.getRight() - step * static_cast<float>(history.size() - 1 - i);
