@@ -23,6 +23,11 @@ int whole(const juce::ValueTree& tree, const juce::Identifier& id, int otherwise
 
 const juce::Identifier HardwareProfile::nodeType{"HARDWARE"};
 
+int midiChannelFrom(const juce::ValueTree& tree, const juce::Identifier& id)
+{
+    return std::clamp(whole(tree, id, 1), 1, 16);
+}
+
 void HardwareProfile::repair()
 {
     if (method >= RetuneMethod::count)

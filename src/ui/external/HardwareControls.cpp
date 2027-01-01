@@ -69,7 +69,7 @@ std::unique_ptr<NumberBox> makeHardwareChannelBox(SessionController& session, co
         channels.add("Ch. " + juce::String(ch));
     auto channel = std::make_unique<NumberBox>(std::make_unique<ValueBinding>(
         ParameterSpec::choice("midiOutputChannel", "MIDI To Channel", channels, 0).inGroup("I/O"),
-        [n = route.node, id = route.channel] { return static_cast<double>(juce::jlimit(1, 16, static_cast<int>(n.getProperty(id, 1))) - 1); },
+        [n = route.node, id = route.channel] { return static_cast<double>(midiChannelFrom(n, id) - 1); },
         [n = route.node, id = route.channel, undo](double v) mutable { n.setProperty(id, juce::jlimit(1, 16, juce::roundToInt(v) + 1), undo); }, undo,
         route.node, [n = route.node, id = route.channel](const juce::ValueTree& tree, const juce::Identifier& p) { return tree == n && p == id; }));
     channel->setTooltip("The synth's MIDI channel (bending each note uses the profile's channels instead).");

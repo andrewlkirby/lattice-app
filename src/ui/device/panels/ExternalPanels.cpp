@@ -100,7 +100,7 @@ private:
         for (int i = 0; i < count; ++i)
             choices.push_back({(inputs ? "In " : "Out ") + juce::String(i + 1) + openness(i, -1), i, -1});
         const auto current = [s = state, left, right] {
-            return std::pair{static_cast<int>(s.getProperty(left, -1)), static_cast<int>(s.getProperty(right, -1))};
+            return std::pair{interfaceChannelFrom(s, left), interfaceChannelFrom(s, right)};
         };
         const auto indexOf = [](const std::vector<ChannelChoice>& all, std::pair<int, int> wanted) {
             for (std::size_t i = 0; i < all.size(); ++i)

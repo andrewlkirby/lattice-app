@@ -55,6 +55,9 @@ struct HardwareProfile
     static juce::String methodName(RetuneMethod m);
 };
 
+/** A MIDI channel (1 to 16) from a set, whatever the file said. */
+int midiChannelFrom(const juce::ValueTree& tree, const juce::Identifier& id);
+
 /** The user's saved profiles, one file each (<userdata>/Hardware Profiles). Message thread. */
 class HardwareProfiles
 {

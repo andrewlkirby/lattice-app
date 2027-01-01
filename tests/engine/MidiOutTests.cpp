@@ -41,7 +41,7 @@ OutgoingMidi message(double due, int status, int data1, int data2)
 /** A HardwareOut on a port with a synth, run offline: event times in samples. */
 struct Rig
 {
-    explicit Rig(const HardwareProfile& profile, TuningPtr t = nullptr)
+    explicit Rig(const HardwareProfile& profile, const TuningPtr& t = nullptr)
     {
         auto backend = std::make_unique<FakeMidiOuts>(juce::StringArray{"Synth"});
         ports = backend.get();

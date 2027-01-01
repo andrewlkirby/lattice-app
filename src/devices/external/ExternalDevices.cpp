@@ -8,14 +8,6 @@ namespace lattice
 
 namespace
 {
-/** An interface channel from a STATE node: none for anything that can't be one. */
-int channelFrom(const juce::ValueTree& state, const juce::Identifier& id)
-{
-    const auto text = state.getProperty(id, -1).toString();
-    const int channel = text.containsOnly("0123456789") && text.isNotEmpty() && text.length() < 6 ? text.getIntValue() : -1;
-    return channel;
-}
-
 ParameterSpec latencySpec(const juce::String& id)
 {
     return ParameterSpec::continuous(id, "Hardware Latency", ExternalDevice::minLatencyMs, ExternalDevice::maxLatencyMs, 0.0f,
@@ -37,6 +29,12 @@ std::vector<ParameterSpec> effectSpecs()
             latencySpec("extFx.latency").inGroup("External")};
 }
 } // namespace
+
+int interfaceChannelFrom(const juce::ValueTree& state, const juce::Identifier& id)
+{
+    const auto text = state.getProperty(id, -1).toString();
+    return text.containsOnly("0123456789") && text.isNotEmpty() && text.length() < 6 ? text.getIntValue() : -1;
+}
 
 // --- ExternalDevice ---------------------------------------------------------------------------------------
 
@@ -80,8 +78,8 @@ void ExternalDevice::applyDocumentValue(int index, const juce::var* documentValu
 
 void ExternalDevice::stateChanged(const juce::ValueTree& state)
 {
-    returnLeft = channelFrom(state, externalIds::inputLeft);
-    returnRight = channelFrom(state, externalIds::inputRight);
+    returnLeft = interfaceChannelFrom(state, externalIds::inputLeft);
+    returnRight = interfaceChannelFrom(state, externalIds::inputRight);
     changeLatency(wantedLatency());
 }
 
@@ -128,7 +126,7 @@ void ExternalInstrumentDevice::stateChanged(const juce::ValueTree& state)
     ExternalDevice::stateChanged(state);
     HardwareOut::Route route;
     route.port = state[externalIds::port].toString();
-    route.channel = juce::jlimit(1, 16, static_cast<int>(state.getProperty(externalIds::channel, 1)));
+    route.channel = midiChannelFrom(state, externalIds::channel);
     route.profile = HardwareProfile::fromTree(state.getChildWithName(HardwareProfile::nodeType));
     synth.setRoute(route);
 }
@@ -224,8 +222,8 @@ void ExternalEffectDevice::reset() noexcept
 void ExternalEffectDevice::stateChanged(const juce::ValueTree& state)
 {
     ExternalDevice::stateChanged(state);
-    sendLeft = channelFrom(state, externalIds::outputLeft);
-    sendRight = channelFrom(state, externalIds::outputRight);
+    sendLeft = interfaceChannelFrom(state, externalIds::outputLeft);
+    sendRight = interfaceChannelFrom(state, externalIds::outputRight);
 }
 
 void ExternalEffectDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) noexcept

@@ -21,6 +21,9 @@ inline const juce::Identifier inputLeft{"inputLeft"}, inputRight{"inputRight"};
 inline const juce::Identifier outputLeft{"outputLeft"}, outputRight{"outputRight"};
 } // namespace externalIds
 
+/** One of the STATE's interface channels: -1 for anything that can't be one. */
+int interfaceChannelFrom(const juce::ValueTree& state, const juce::Identifier& id);
+
 /** What both external devices do: a stereo return from the interface's inputs, and a latency made of
     the interface's round trip and the hardware's own delay (a parameter), which the probe measures. */
 class ExternalDevice : public StudioDevice

@@ -361,7 +361,7 @@ void SnapshotBuilder::routeMidiOut(const juce::ValueTree& trackNode, TrackProces
         route.port = trackNode[ids::midiOutput].toString();
     if (route.port.isNotEmpty())
     {
-        route.channel = trackNode.getProperty(ids::midiOutputChannel, 1);
+        route.channel = midiChannelFrom(trackNode, ids::midiOutputChannel);
         route.profile = HardwareProfile::fromTree(trackNode.getChildWithName(HardwareProfile::nodeType));
     }
     processor.midiOut().setOutputs(&engine.midiOutputs());
