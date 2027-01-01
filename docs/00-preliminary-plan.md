@@ -144,7 +144,7 @@ lattice-app/
 - **Real-time safety**: no allocation or locks on the audio thread. Enforce this from M0 with lock-free FIFOs and atomic parameter snapshots.
 - **Push display on Windows** needs the WinUSB driver (Ableton Live installs it). Detect it and give a clear message if it is missing.
 - **The controller hasn't been chosen yet.** M5 keeps every candidate supported, and M7 works for whichever device is bought. Maschine MK3 is the riskiest candidate because its protocol isn't public.
-- **MTS-ESP** uses the ODDSound SDK (free to use; check the license terms). Not every plugin supports it, so .scl/.tun export is the fallback.
+- **MTS-ESP:** not every plugin supports it, so .scl/.tun export is the fallback.
 - **Pitch-bend retuning** of external hardware needs MPE or one note per channel, and the bend range must match the synth (±48 semitones is the MPE default).
 - **"As similar as possible to Live"**: copy the workflows and concepts, not Ableton's trademarks or assets.
 - **Linux:**
@@ -153,8 +153,8 @@ lattice-app/
   - Running on Wayland goes through XWayland (fractional scaling may look soft).
   - Multi-touch on Virtual Push may be mouse-only at first.
   - Fewer Linux plugins exist.
-  - Whether MTS-ESP is available on Linux needs checking.
   - Docker can't test real audio, MIDI, or USB, so those parts on Linux are only checked once a Linux machine is available.
+- **Resolved (M6, 2026-11-08):** the MTS-ESP SDK is 0BSD-licensed, and its library comes for Linux too (x86-64 and ARM). JUCE 8 has no CLAP host; Lattice has its own (`src/hosting/clap/`), from the MIT-licensed CLAP headers.
 
 ## Verification (per milestone)
 - Unit tests (Catch2): the tuning parser checks every row's frequency within 0.001 Hz and the edge rows (sci-notation cents, comma names). Also clip launch quantization timing and serialization round-trips.

@@ -145,7 +145,7 @@ Once the purchased device is verified, these complete the MVP:
 6. **Licensing review before any release:**
    - JUCE: AGPLv3 or a commercial license
    - ASIO SDK terms
-   - MTS-ESP SDK terms
+   - MTS-ESP SDK: 0BSD (settled in M6)
    - CLAP: MIT
    - SQLite: public domain
    - any code from community projects

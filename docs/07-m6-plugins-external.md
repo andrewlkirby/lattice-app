@@ -510,6 +510,11 @@ Running a plugin in the app's own process is fastest, but a crash in the plugin 
 ## Tests
 1. **Scanner**, using test plugins built in the repo with JUCE (in `tests/fixtures/plugins/`):
    - **Test plugins:** normal, crash-on-scan, hang-on-scan, latency-reporting, latency-changing, multi-out, sidechain, MIDI-out arpeggiator, MPE-capable, and one that allocates on the audio thread.
+   - **As built** (`tests/fixtures/plugins/`):
+     - `TestPlugin.cpp`: a JUCE synth, as VST3 (and LV2 on Linux).
+     - `TestClap.cpp`: one CLAP file with five plugins: a synth that takes MPE (its CC 20 turns a knob as its window would, and CC 21 crashes it), the arpeggiator, one with a latency that's reported and changes, one with a sidechain, and the allocating one. Between them they return each of CLAP's statuses (sleep, tail, until quiet).
+     - `BrokenPlugin.cpp`: crash and hang on scan, each as VST3 and CLAP.
+     - There is no multi-out one: multi-out routing is put off (`10-review-follow-ups.md`).
    - **Checks:**
      - crashing and hanging plugins end up on the blocklist with the right reason
      - a second scan with nothing changed takes almost no time

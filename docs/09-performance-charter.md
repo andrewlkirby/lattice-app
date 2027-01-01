@@ -85,7 +85,7 @@ A change that has a good reason to make something slower (for example a quality 
   - `alignas(64)` on data written by different threads, to avoid false sharing.
   - Inner loops have no branches where possible.
 - **Smoothing:** compute a parameter once per block, and smooth per sample **only while it is changing**.
-- **No wasted work:** silent voices, bypassed devices, and muted tracks with no tails skip processing (each with a tail-length check, so reverb and delay tails still finish).
+- **No wasted work:** silent voices, bypassed devices, resting plugins, and muted tracks with no tails skip processing (each with a tail-length check, so reverb and delay tails still finish).
 - **Denormals:** flush-to-zero and denormals-are-zero are set on every real-time thread.
 - **Memory:** buffers used on real-time paths are **touched once after allocation**, so the operating system maps their memory before playback (no page faults in the callback). An optional "lock audio memory" setting uses `VirtualLock`/`mlock`.
 - **Threads:** the audio thread gets the highest priority the platform allows (`platform::RealtimeThread`). Workers are pinned to physical cores where that helps.
@@ -93,7 +93,7 @@ A change that has a good reason to make something slower (for example a quality 
 ### UI thread
 - No disk I/O or long work. Use background jobs with progress (M4).
 - Repaint only what changed. Cache expensive layers. Avoid allocating in `paint()` where possible.
-- One refresh tick (`VBlankAttachment`), and **no refreshing when nothing changes**, so the idle CPU target holds. What polls the engine (the feed, the session's event timer) slows to a few times a second while nothing happens, and the engine's activity (a command, a new snapshot, MIDI in, a preview) wakes it at once, so a response still shows on the next frame.
+- One refresh tick (`VBlankAttachment`), and **no refreshing when nothing changes**, so the idle CPU target holds. What polls the engine (the feed, the session's event timer, the plugin host's tick) slows to a few times a second while nothing happens, and the engine's activity (a command, a new snapshot, MIDI in, a preview) wakes it at once, so a response still shows on the next frame.
 
 ### Startup and loading
 - **Show the window first, then do the rest in parallel:**
@@ -116,7 +116,7 @@ A change that has a good reason to make something slower (for example a quality 
 - **Floating point:** no global `-ffast-math`, because it breaks the NaN/Inf checks and denormal control. Safe flags such as `-fno-math-errno` are used instead, and vectorized code is written explicitly.
 - **CPU target:**
   - The baseline is **x86-64-v2** (SSE4.2), which runs on any reasonably modern PC.
-  - Hot DSP kernels choose **AVX2 or AVX-512 versions at runtime** (xsimd dispatch), so one binary is both portable and fast.
+  - Hot DSP kernels choose **SSE2 or AVX2 versions at runtime** (Lattice's own dispatch, `devices/dsp/Simd.h`), so one binary is both portable and fast. AVX-512 versions were planned too; the reference machine couldn't measure them (`10-review-follow-ups.md`, "Put off").
 - **`RelWithDebInfo` + RT checks preset** for everyday development, so audio work runs at close to real speed while debugging. Plain Debug is used only for stepping through code.
 - **Profile-guided optimization:** to try in M7 (MSVC PGO / Clang PGO), using the reference set as the training workload. Kept only if it measurably helps.
 - **Startup:** static initialization stays minimal (no heavy global constructors). Big tables (oscillator wavetables, sinc tables) are built **lazily or on a background thread**, never before the window appears.
@@ -148,7 +148,7 @@ A change that has a good reason to make something slower (for example a quality 
   - wavetables and sinc tables built lazily
 - **M4:** frame-time and idle-CPU measurement. Startup and set-loading timings measured against §1. Loading in parallel with progress.
 - **M5:** pad-to-sound measured through the fast path. LED and display response.
-- **M6:** total latency measured with the audio interface. MIDI jitter. Per-plugin CPU. Parallel plugin loading.
+- **M6:** total latency measured with the audio interface, when one exists. MIDI jitter. Per-plugin CPU. Parallel plugin loading.
 - **M7:** PGO trial, the 8-hour soak test, and the final sign-off against every target.
 
 ## 8. Linux

@@ -13,8 +13,8 @@ Planning documents for the Ableton-Live-like DAW with Push-style and generic MID
 | [06-m5-controllers.md](06-m5-controllers.md) | M5: Controller layer (capabilities, roles, modes), Virtual Push, Push 2/3 drivers, generic MIDI controller definitions and learn wizard, low-latency pad path | Done (2026-11-07), but for Push 3 MPE, which waits for a unit |
 | [07-m6-plugins-external.md](07-m6-plugins-external.md) | M6: VST3/CLAP/AU hosting, scanning, crash isolation, MTS-ESP and tuning exports, retuning hardware (MPE/MTS), External Instrument, MIDI clock, Tuning Verifier | In progress: 6a and 6b done; 6c built (2026-11-08), awaiting its hands-on check |
 | [08-m7-native-drivers.md](08-m7-native-drivers.md) | M7: Native drivers for whichever controller is purchased (framework, steps, notes for each candidate, addendum template), finishing the MVP | Draft |
-| [09-performance-charter.md](09-performance-charter.md) | All milestones: latency, loading, and responsiveness targets; measurement; gates; coding and build rules | Draft |
-| [10-review-follow-ups.md](10-review-follow-ups.md) | Review of the plans and code (2026-11-10): safety-net gaps, where 6a–6c drifted from the charter, things M7 needs started early, plan upkeep | Draft: not started |
+| [09-performance-charter.md](09-performance-charter.md) | All milestones: latency, loading, and responsiveness targets; measurement; gates; coding and build rules | In force since M0 |
+| [10-review-follow-ups.md](10-review-follow-ups.md) | Review of the plans and code (2026-11-10): safety-net gaps, where 6a–6c drifted from the charter, things M7 needs started early, plan upkeep; the table of everything put off | The "now" items (A, B1–B3, C1–C2, D) done; C3 before 6f, B4–B5 in 6g |
 
 **Applies to every milestone:** [09-performance-charter.md](09-performance-charter.md) — the targets for playing feel (latency) and load time, how they're measured, the gates every change goes through, and the coding and build rules.
 

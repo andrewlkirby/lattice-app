@@ -1,5 +1,21 @@
 # Lattice: review follow-ups (plans M0–M7, charter, and a light pass over the code)
 
+## Status
+| Item | State | As built |
+|------|-------|----------|
+| A1 | Done | `linux-asan` preset, `linux-test --asan`, a CI job. First-run findings: the LV2 SDK's and JUCE's JSON reader's own (`scripts/ubsan-ignorelist.txt`), and a negative double cast to unsigned in a test |
+| A2 | Done | `tests/fuzz/ParserFuzzTests.cpp`, short in every run and long in `[slow]`. Found and fixed: a parameter saved as "nan" crashed the Synth; any mixer value saved as "nan" reached the output; infinite frequencies in tunings. A loaded set is now put right (`src/core/model/SetRepair.h`) |
+| A3 | Built | Scheduled runs start from `main`'s workflow, so they do this once M6 is merged; until then `gh workflow run ci.yml --ref <branch> -f nightly=true` |
+| A4 | Done | `src/platform/CrashHandler.h`: a report in `<userdata>/logs` names the plugin running, the module and the stack, with a minidump on Windows |
+| B1 | Done but for the quiet-machine figures | `PluginHost` has the one tick. `--idle 20`, machine in use: no plugins 0.20% → 0.16%, 8 plugins 0.33% → 0.13% (budget 0.30%) |
+| B2 | Done | `HostedPluginDevice`, "Rest". 30 idle test synths at 64 samples: 5.6% → 0.06% of a core. VST3 and LV2 have no way to say they sleep, so they rest after ten seconds of silence, and instruments only with the transport stopped |
+| B3 | Done | Looping stays "no" in the play head: clips loop, the transport doesn't |
+| B4, B5 | In 6g | |
+| C1 | Done | `tests/data/sets/`, saved by the old milestones' own builds; tags `m0`–`m5` |
+| C2 | Done | "Put off", below: the "Proposed" column awaits your say |
+| C3 | Before 6f | |
+| D | Done | |
+
 ## Context
 You asked for a review of the plans and a light review of the code, with a plan for whatever is worth going back to. I read the index, the preliminary plan, M6, M7, the charter, the reference-machine log, and the "Not done" and "Deviation" notes in M2–M5. In the code I read the build and CI files, `RtShared`, `WorkerPool`, and the 6a–6c hosting code (`PluginDevice`, `PluginHost`, `PluginTuning`, the CLAP process path), and grepped the rest for patterns. I did not build or run anything, so every code finding below is from reading, and each one starts with a step that confirms it.
 
@@ -88,6 +104,33 @@ The overall state is good: the plans are consistent with each other, the as-buil
 ### C3. Linux real-time priority before the sandbox depends on it
 - **Found:** M3 left rtkit and the warning undone, so Linux workers silently run at normal priority when `startRealtimeThread` is refused (`WorkerPool.cpp:91-92`). The audio thread then spins without bound waiting for a pre-empted worker (`WorkerPool.cpp:201`). 6f's helper process plans to use the same mechanism.
 - **Do before 6f:** `platform::requestRealtime` with the rtkit path, a status the Audio tab shows ("workers are not real-time: how to fix"), and, when priority is refused, fall back to fewer workers.
+
+## Put off
+Everything earlier plans put off, in one list (C2). M7's acceptance run checks it. "Proposed" is open until you've been through it.
+
+| Item | From | Proposed |
+|------|------|----------|
+| Linux real-time priority through rtkit, and the "no real-time priority" warning | M3 | M6, before 6f (C3) |
+| MIDI and MPE facts of VST3 and LV2 plugins, unknown until first load | M6 (6a) | M6, 6g |
+| A setting for the scan's time limit | M6 (6a) | M6, 6g |
+| A rack switched off isn't latency-aligned | M3 | M7 |
+| A sidechain takes its source's uncompensated output | M3 | M7 |
+| The main window's changes made during the feed's tick show a refresh late | M5 | M7 |
+| Grouping devices into a rack (Ctrl+G) | M4 | M7 |
+| Zoom commands | M4 | M7 |
+| "Lock audio memory" (`VirtualLock`/`mlock`) | Charter | M7, if the soak test shows page faults |
+| LatencyMon on the reference machine | Charter | M7's sign-off (it needs you at the machine) |
+| Loopback latency measurement | Charter | When there's an audio interface |
+| Push 3 MPE; the hands-on checks of 5e and 5f | M5 | When the hardware is here |
+| The Repeat launch mode | M2 | Post-MVP (already in M7's list) |
+| "Follow the playing clips" | M4 | Post-MVP |
+| The disk meter | M4 | Post-MVP: nothing streams from disk until audio tracks |
+| The input-latency debug panel | Charter | Post-MVP: the probe's figures are in the tests |
+| Multi-out routing for plugins | M6 (6b) | Post-MVP |
+| macOS audio workgroups | M3 | With the macOS port |
+| Plugins' allocations counted on Windows | M6 (6b) | Dropped: a Windows plugin allocates with its own allocator, out of sight; Linux counts them |
+| AVX-512 kernels | Charter | Dropped: the reference machine can't measure them |
+| Workers pinned to cores | Charter | Dropped, unless 6g's numbers ask for it |
 
 ## D. Plan upkeep (one docs commit)
 - `docs/README.md`: the charter is listed as "Draft" though it has been enforced since M0; mark it "In force". M7 stays Draft.
