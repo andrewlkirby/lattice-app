@@ -65,6 +65,10 @@ if(LATTICE_ASAN)
     # Undefined behaviour fails the test, as a memory error does, rather than only being printed.
     add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
                         "-fsanitize-ignorelist=${CMAKE_CURRENT_SOURCE_DIR}/scripts/ubsan-ignorelist.txt")
+    # ccache doesn't look into the list: its hash on the command line makes a change to it rebuild.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS scripts/ubsan-ignorelist.txt)
+    file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ubsan-ignorelist.txt" _lattice_ignorelist_hash)
+    add_compile_definitions(LATTICE_UBSAN_IGNORELIST_HASH=${_lattice_ignorelist_hash})
     add_link_options(-fsanitize=address,undefined)
 endif()
 
