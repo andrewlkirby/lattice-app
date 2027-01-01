@@ -410,9 +410,11 @@ TEST_CASE("Several surfaces: New on a surface with its own selection makes the c
     CHECK(f.session.set().clip(3, 3).isValid());
 }
 
-TEST_CASE("Surface response: from an input or a change to the lights handed to the driver, timed", "[control][surfaces][response]")
+namespace
 {
-    ThreeSurfaces f;
+/** Three things that ask for a refresh, each followed by one; what was timed. */
+auto respond(ThreeSurfaces& f)
+{
     f.push->responseTimes().reset();
     f.pushSurface.down(Role::shift); // a held button: a refresh soon
     f.push->refresh();               // (the message that follows)
@@ -421,7 +423,18 @@ TEST_CASE("Surface response: from an input or a change to the lights handed to t
     f.session.set().setTempo(133.0); // the set: likewise
     f.push->refresh();
     f.push->refresh(); // nothing asked: nothing timed
-    const auto s = f.push->responseTimes().summary();
-    CHECK(s.count == 3);
-    CHECK(s.maxMs < 1000.0 / 60.0);
+    return f.push->responseTimes().summary();
+}
+} // namespace
+
+TEST_CASE("Surface response: from an input or a change to the lights handed to the driver, timed", "[control][surfaces][response]")
+{
+    ThreeSurfaces f;
+    CHECK(respond(f).count == 3);
+}
+
+TEST_CASE("Surface response timing: within a frame", "[control][surfaces][response][timing]")
+{
+    ThreeSurfaces f;
+    CHECK(respond(f).maxMs < 1000.0 / 60.0);
 }

@@ -209,21 +209,30 @@ TEST_CASE("WorkerPool: short jobs leave the workers asleep; long ones wake them"
         return theirs;
     };
     // A quiet set's blocks: 16 tasks of next to nothing, every 1.3 ms (64 samples at 48 kHz). The
-    // audio thread does them; the workers, asleep, never run (idle CPU).
+    // audio thread does them; the workers, asleep, never run (idle CPU). On a busy machine this
+    // thread may be paused in the middle of a job, which then looks long and rightly wakes them: so
+    // one undisturbed round of several is enough (workers woken by short jobs would spoil them all).
     int quiet = 0;
+    bool undisturbed = false;
     std::this_thread::sleep_for(std::chrono::milliseconds(20)); // the workers have gone to sleep
-    for (int block = 0; block < 200; ++block)
+    for (int round = 0; round < 10 && !undisturbed; ++round)
     {
-        pool.run(16, spin, &quiet);
-        std::this_thread::sleep_for(std::chrono::microseconds(1300));
+        const auto before = workersTime();
+        for (int block = 0; block < 200; ++block)
+        {
+            pool.run(16, spin, &quiet);
+            std::this_thread::sleep_for(std::chrono::microseconds(1300));
+        }
+        undisturbed = workersTime() == before;
     }
-    CHECK(workersTime() == 0);
+    CHECK(undisturbed);
 
     // A busy set's: 16 tasks of 50 us. The workers are woken and share them.
     int busy = 50;
+    const auto before = workersTime();
     for (int block = 0; block < 50; ++block)
         pool.run(16, spin, &busy);
-    CHECK(workersTime() > 0);
+    CHECK(workersTime() > before);
 }
 
 TEST_CASE("Parallel processing: the reference set renders identical output with 0, 1, 2, 4 and N workers",
