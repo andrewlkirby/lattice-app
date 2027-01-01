@@ -24,6 +24,13 @@
 #include <unistd.h>
 #endif
 
+#if JUCE_MAC
+namespace juce
+{
+extern void initialiseNSApplication(); // juce_events' own; its app macro calls it, and this isn't one
+}
+#endif
+
 using namespace lattice::hosting;
 
 namespace
@@ -200,6 +207,9 @@ int main(int argc, char* argv[])
         return 2;
     installCrashHandlers();
 
+#if JUCE_MAC
+    juce::initialiseNSApplication(); // without it the message loop returns at once
+#endif
     const juce::ScopedJuceInitialiser_GUI juceInit; // plugins expect a message thread, as in a host
     Scanner scanner(scan::readJobs(jobsFile.loadFileAsString()), juce::jmax(0, value("--first").getIntValue()));
     scanner.start();

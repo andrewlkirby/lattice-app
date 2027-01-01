@@ -22,7 +22,7 @@ enum class PluginGrouping : std::uint8_t
 
 struct PluginSettings
 {
-    bool useDefaultFolders = true;  // each format's standard folders
+    bool useDefaultFolders = true;  // each format's standard folders (and the system's Audio Units)
     juce::StringArray extraFolders; // searched for every format that has files
     juce::String preferredFormat;   // shown when a plugin comes in several (empty: CLAP, then VST3...)
     PluginGrouping grouping = PluginGrouping::vendor;

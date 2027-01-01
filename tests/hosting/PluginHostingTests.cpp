@@ -380,6 +380,9 @@ TEST_CASE("Removing a plugin and undoing it brings it back with its state", "[ho
 
 TEST_CASE("A plugin's window closed with its close button opens again", "[hosting][plugins]")
 {
+#if JUCE_MAC
+    SKIP("CLAP plugins' windows on macOS come with the macOS port (docs/07-m6-plugins-external.md)");
+#endif
     Fixture f;
     const auto device = f.insert(clapPlugin("Lattice Test Plugin"));
     f.load();

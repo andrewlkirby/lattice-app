@@ -80,4 +80,13 @@ jobs:
       - name: Build
         run: cmake --build --preset macos-release -- -k 0 # every error, not just the first
       - name: Test
+        env:
+          LATTICE_SNAPSHOT_DIR: ${{ github.workspace }}/build/snapshot-failures
         run: ctest --preset macos-release
+      # There's no Mac to draw the reference images on: what was drawn, to look at and commit.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: macos-snapshots
+          path: build/snapshot-failures
+          if-no-files-found: ignore

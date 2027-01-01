@@ -34,9 +34,14 @@ public:
     {
         if (!folder.isDirectory())
             return;
-        const std::lock_guard<std::mutex> hold(lock);
-        if (!roots.contains(folder))
+        {
+            const std::lock_guard<std::mutex> hold(lock);
+            if (roots.contains(folder))
+                return;
             roots.add(folder);
+            added = true;
+        }
+        wake.notify_all(); // what's in it is read now: a change before that would go unseen
     }
 
     void unwatch(const juce::File& folder)
@@ -80,6 +85,7 @@ private:
         while (!stopping)
         {
             const auto now = roots;
+            added = false;
             hold.unlock();
             for (const auto& root : now)
             {
@@ -103,7 +109,7 @@ private:
                     changes.add(f);
             }
             hold.lock();
-            wake.wait_for(hold, std::chrono::seconds(2), [this] { return stopping; });
+            wake.wait_for(hold, std::chrono::seconds(2), [this] { return stopping || added; });
         }
     }
 
@@ -112,6 +118,7 @@ private:
     juce::Array<juce::File> roots;               // guarded by lock
     std::map<juce::String, FolderState> states;  // guarded by lock
     bool stopping = false;                       // guarded by lock
+    bool added = false;                          // guarded by lock: a folder to read at once
     std::thread thread;
 };
 

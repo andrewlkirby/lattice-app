@@ -64,8 +64,14 @@ inline juce::String compareWithReference(const juce::Image& image, const juce::S
     const auto reference = snapshotReferenceFolder().getChildFile(name + ".png");
     if (juce::SystemStats::getEnvironmentVariable("LATTICE_UPDATE_SNAPSHOTS", {}).isNotEmpty())
         return writePng(image, reference) ? juce::String() : "could not write " + reference.getFullPathName();
+    const auto dir = juce::File(juce::SystemStats::getEnvironmentVariable(
+        "LATTICE_SNAPSHOT_DIR",
+        juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("lattice-snapshot-failures").getFullPathName()));
     if (!reference.existsAsFile())
+    {
+        writePng(image, dir.getChildFile(name + ".png"));
         return "no reference image " + reference.getFullPathName() + " (LATTICE_UPDATE_SNAPSHOTS=1 writes it)";
+    }
 
     const auto expected = juce::ImageFileFormat::loadFrom(reference).convertedToFormat(juce::Image::ARGB);
     juce::String problem;
@@ -100,9 +106,6 @@ inline juce::String compareWithReference(const juce::Image& image, const juce::S
     if (problem.isEmpty())
         return {};
 
-    const auto dir = juce::File(juce::SystemStats::getEnvironmentVariable(
-        "LATTICE_SNAPSHOT_DIR",
-        juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("lattice-snapshot-failures").getFullPathName()));
     writePng(image, dir.getChildFile(name + ".png"));
     if (differences.isValid())
         writePng(differences, dir.getChildFile(name + "-differences.png"));

@@ -269,6 +269,9 @@ void PluginLibrary::scanPass(bool everything, const std::set<std::pair<juce::Str
         {
             if (threadShouldExit() || cancelRequested)
                 return;
+            // Audio Units come from the system's list, whatever the folders: they go with its own.
+            if (!settings.useDefaultFolders && format->getName() == "AudioUnit")
+                continue;
             // Once each: LV2 lists a bundle once for every plugin in it.
             std::set<juce::String> seen;
             for (const auto& id : format->searchPathsForPlugins(foldersFor(*format, settings), true, false))
