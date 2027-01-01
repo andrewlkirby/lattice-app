@@ -31,8 +31,8 @@ std::function<bool()> available(const std::function<void()>& f)
 }
 } // namespace
 
-void addSessionCommands(CommandRegistry& registry, SessionController& session, SelectionAccess selection,
-                        ShellActions shell)
+void addSessionCommands(CommandRegistry& registry, SessionController& session, const SelectionAccess& selection,
+                        const ShellActions& shell)
 {
     auto& set = session.set();
     auto& undo = session.undoManager();

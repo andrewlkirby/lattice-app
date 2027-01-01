@@ -21,7 +21,7 @@ class BrowserModel final : private juce::ChangeListener
 public:
     struct Source
     {
-        enum class Kind
+        enum class Kind : std::uint8_t
         {
             collection,
             category,
@@ -93,9 +93,9 @@ private:
     library::Query queryFor() const;
     void run();
     void loadChildren(const library::Item& parent);
-    void deliver(std::vector<library::Item> items);
+    void deliver(const std::vector<library::Item>& items);
     void discardRows();
-    void deliverChildren(const juce::String& parentKey, std::vector<library::Item> items);
+    void deliverChildren(const juce::String& parentKey, const std::vector<library::Item>& items);
     Row rowFor(const library::Item& item, int depth) const;
     static library::Query childQuery(const library::Item& parent);
 

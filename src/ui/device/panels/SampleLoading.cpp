@@ -29,7 +29,7 @@ void loadSampleInto(DeviceContext& context, juce::ValueTree sampler, const juce:
     const std::weak_ptr<int> alive = context.lifetime;
     auto* session = &context.session;
     SamplePool::shared().request(file, [alive, session, sampler, path = file.getFullPathName(), transaction,
-                                        rootBefore](SamplePtr sample, const juce::String&) {
+                                        rootBefore](const SamplePtr& sample, const juce::String&) {
         if (alive.expired() || sample == nullptr || sample->suggestedRootHz <= 0.0)
             return;
         auto& liveSet = session->set();

@@ -35,6 +35,7 @@ BrowserModel::~BrowserModel()
 std::vector<BrowserModel::Source> BrowserModel::sources() const
 {
     std::vector<Source> result;
+    result.reserve(library::LibraryIndex::numCollections);
     for (int c = 0; c < library::LibraryIndex::numCollections; ++c)
         result.push_back({Source::Kind::collection, {}, c, {}, library::LibraryIndex::collectionName(c)});
     for (const auto& c : categories())
@@ -172,9 +173,9 @@ void BrowserModel::run()
             if (life.expired() || cancelled || generation != queryGeneration)
                 return;
             pending = 0;
-            deliver(std::move(*results));
-            for (auto& [key, kids] : *children)
-                deliverChildren(key, std::move(kids));
+            deliver(*results);
+            for (const auto& [key, kids] : *children)
+                deliverChildren(key, kids);
         });
 }
 
@@ -188,7 +189,7 @@ void BrowserModel::discardRows()
     list.clear();
 }
 
-void BrowserModel::deliver(std::vector<Item> items)
+void BrowserModel::deliver(const std::vector<Item>& items)
 {
     discardRows();
     list.reserve(items.size());
@@ -204,7 +205,7 @@ void BrowserModel::deliver(std::vector<Item> items)
         onRowsChanged();
 }
 
-void BrowserModel::deliverChildren(const juce::String& parentKey, std::vector<Item> items)
+void BrowserModel::deliverChildren(const juce::String& parentKey, const std::vector<Item>& items)
 {
     const auto at = std::find_if(list.begin(), list.end(), [&](const Row& r) { return r.item.key == parentKey; });
     if (at == list.end() || at->expanded)
@@ -242,7 +243,7 @@ void BrowserModel::loadChildren(const Item& parent)
                 [this, life, key, generation, results](bool cancelled) {
                     if (life.expired() || cancelled || generation != queryGeneration)
                         return;
-                    deliverChildren(key, std::move(*results));
+                    deliverChildren(key, *results);
                 });
 }
 

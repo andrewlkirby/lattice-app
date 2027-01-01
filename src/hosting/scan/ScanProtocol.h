@@ -47,7 +47,7 @@ std::vector<Job> readJobs(const juce::String& text);
 /** A line of the results file. */
 struct Line
 {
-    enum class Type
+    enum class Type : std::uint8_t
     {
         begin,  // the scanner starts on a job
         plugin, // a plugin the job's file holds

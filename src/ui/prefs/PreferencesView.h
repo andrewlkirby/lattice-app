@@ -74,7 +74,7 @@ public:
         juce::String audioError = {}; // why the audio device didn't open, if it didn't
     };
 
-    enum class Page
+    enum class Page : std::uint8_t
     {
         audio,
         midi,

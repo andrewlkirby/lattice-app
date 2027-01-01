@@ -19,7 +19,7 @@ namespace lattice::library
 {
 
 /** What an item in the library is. */
-enum class Kind
+enum class Kind : std::uint8_t
 {
     device = 0, // a built-in device type
     preset = 1, // a factory preset (built in) or a .lpreset file
@@ -46,7 +46,7 @@ inline constexpr const char* folders = "Folders";
     (docs/07-m6-plugins-external.md, 6a). */
 struct PluginFile
 {
-    enum class Status
+    enum class Status : std::uint8_t
     {
         ok = 0,        // scanned: its plugins are in the index
         noPlugins = 1, // scanned, but it holds no plugin this format can load

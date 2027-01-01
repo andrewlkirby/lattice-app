@@ -24,7 +24,7 @@ namespace lattice::ui
 class SurfaceLearner
 {
 public:
-    enum class Step
+    enum class Step : std::uint8_t
     {
         grid,     // pressing the grid's pads
         encoders, // turning encoders

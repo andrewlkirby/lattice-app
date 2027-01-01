@@ -10,12 +10,12 @@ ClipNotes::~ClipNotes()
     clipTree.removeListener(this);
 }
 
-void ClipNotes::setClip(juce::ValueTree c)
+void ClipNotes::setClip(const juce::ValueTree& c)
 {
     if (c != clipTree)
     {
         clipTree.removeListener(this);
-        clipTree = std::move(c);
+        clipTree = c;
         clipTree.addListener(this);
     }
     notesNode = clipTree.getChildWithName(ids::notes);

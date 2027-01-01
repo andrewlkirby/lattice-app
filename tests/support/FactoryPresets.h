@@ -190,7 +190,7 @@ using Params = std::initializer_list<std::pair<const char*, double>>;
     whatever the track's tuning (kicks, snares and hats); nearest step: on the track tuning's note
     nearest it (Colundi Kit's toms and bells, which sit on the table's steps on a Colundi track and
     stay near the same pitch in any other tuning). */
-enum class PadTuning
+enum class PadTuning : std::uint8_t
 {
     fixed,
     nearestStep

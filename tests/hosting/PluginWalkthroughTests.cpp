@@ -261,7 +261,6 @@ juce::ValueTree insertPlugin(Walk& w, const juce::String& name)
         if (d[ids::name].toString() == name)
             return d;
     FAIL("not inserted");
-    return {};
 }
 } // namespace
 

@@ -709,7 +709,7 @@ public:
 class GroupedPanel final : public SectionsPanel
 {
 public:
-    GroupedPanel(DeviceContext& c, const juce::ValueTree& d, std::vector<std::pair<juce::String, juce::StringArray>> sections)
+    GroupedPanel(DeviceContext& c, const juce::ValueTree& d, const std::vector<std::pair<juce::String, juce::StringArray>>& sections)
         : SectionsPanel(c, d)
     {
         for (const auto& [title, ids] : sections)

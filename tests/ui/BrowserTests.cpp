@@ -50,7 +50,7 @@ struct Fixture
         shell->setDetailVisible(true);
         // Questions are answered at once in tests.
         shell->deviceContext().confirm = [this](const juce::String&, const juce::String& q, const juce::String& yes,
-                                                std::function<void()> ok) {
+                                                const std::function<void()>& ok) {
             questions.add(q);
             if (answerYes && yes.isNotEmpty() && ok)
                 ok();

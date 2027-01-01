@@ -33,7 +33,7 @@ std::optional<hosting::scan::ScannedPlugin> pluginFor(const DeviceContext& conte
 /** The device type a description would insert ("" for a move or something unreadable). */
 juce::String typeOfDescription(const DeviceContext& context, const juce::String& description, presets::Preset* preset)
 {
-    const auto payload = drag::payload(description);
+    auto payload = drag::payload(description);
     if (drag::is(description, "device"))
         return payload;
     if (drag::is(description, "sample"))

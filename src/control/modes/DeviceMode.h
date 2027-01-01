@@ -60,7 +60,7 @@ public:
     /** What the upper buttons show, all of them (the buttons show a group of them). */
     struct Item
     {
-        enum class Kind
+        enum class Kind : std::uint8_t
         {
             device,
             chain,

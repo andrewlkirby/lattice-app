@@ -117,7 +117,7 @@ class Master
 public:
     static constexpr int maxChannels = 16;
 
-    enum class Status
+    enum class Status : std::uint8_t
     {
         off,
         noLibrary,   // MTS-ESP isn't installed

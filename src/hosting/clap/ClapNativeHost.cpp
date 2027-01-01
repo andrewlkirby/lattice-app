@@ -34,6 +34,7 @@ std::unique_ptr<juce::Component> makeNativeHost(void*& handle)
 std::unique_ptr<juce::Component> makeNativeHost(void*& handle)
 {
     auto component = std::make_unique<juce::XEmbedComponent>(true, false);
+    // NOLINTNEXTLINE(performance-no-int-to-ptr): an X11 window ID, handed on as a handle
     handle = reinterpret_cast<void*>(static_cast<std::uintptr_t>(component->getHostWindowID()));
     return component;
 }

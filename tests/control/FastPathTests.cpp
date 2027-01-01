@@ -3,6 +3,7 @@
 // arrival gives, one block later, from producers on several threads; a stalled message thread
 // delaying neither notes nor launches; and RealtimeCheck on an input thread during a pad fuzz.
 
+#include "support/AllocationHooks.h"
 #include "support/FakeSurface.h"
 #include "support/OfflineRenderer.h"
 #include "support/TestDevices.h"
@@ -364,6 +365,7 @@ TEST_CASE("Engine: live MIDI from several threads at once arrives whole, without
     constexpr int threads = 4, perThread = 200;
     std::atomic<bool> go{false};
     std::vector<std::thread> producers;
+    producers.reserve(threads);
     for (int t = 0; t < threads; ++t)
         producers.emplace_back([&, t] {
             while (!go.load())
@@ -501,7 +503,7 @@ TEST_CASE("Fast path: with the message thread stalled for 500 ms, pads still pla
 
 TEST_CASE("Fast path: RealtimeCheck on the input thread while pads are fuzzed and maps republished", "[control][fastpath][realtime]")
 {
-    REQUIRE(rt::hooksInstalled());
+    LATTICE_REQUIRE_ALLOCATION_HOOKS();
     TuningRegistry tunings;
     AudioEngine engine;
     auto caps = presets::virtualPush(8, 8); // MPE pads: per note on half the maps (5g)

@@ -35,7 +35,7 @@ namespace lattice::ui
 class MixerStrip final : public juce::Component
 {
 public:
-    enum class Kind
+    enum class Kind : std::uint8_t
     {
         track,
         returnTrack,

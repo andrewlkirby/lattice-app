@@ -76,7 +76,7 @@ public:
     /** IDs: attack, decay, sustain, release (decay and sustain may be empty). */
     EnvelopeEditor(DeviceContext& context, const juce::ValueTree& device, const juce::StringArray& parameterIds);
 
-    enum class Handle
+    enum class Handle : std::uint8_t
     {
         none,
         attack,

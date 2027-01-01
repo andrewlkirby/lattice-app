@@ -276,7 +276,7 @@ juce::PopupMenu MappingsView::menuFor(const juce::ValueTree& mapping)
     juce::PopupMenu range;
     for (const auto& [name, a, b] : {std::tuple{"Full (0-100%)", 0.0, 1.0}, std::tuple{"Lower half (0-50%)", 0.0, 0.5},
                                      std::tuple{"Upper half (50-100%)", 0.5, 1.0}, std::tuple{"Reversed (100-0%)", 1.0, 0.0}})
-        range.addItem(name, true, lo == a && hi == b, [this, mapping, a = a, b = b] { mappings.setRange(mapping, a, b); });
+        range.addItem(name, true, lo == a && hi == b, [this, mapping, from = a, to = b] { mappings.setRange(mapping, from, to); });
     menu.addSubMenu("Range", range);
     juce::PopupMenu take;
     take.addItem("Pickup", true, takeover == Mappings::Takeover::pickup, [this, mapping] { mappings.setTakeover(mapping, Mappings::Takeover::pickup); });
@@ -287,7 +287,7 @@ juce::PopupMenu MappingsView::menuFor(const juce::ValueTree& mapping)
     for (const auto& [name, e] : {std::pair{"Absolute", Mappings::Encoder::absolute}, std::pair{"Relative (Two's Complement)", Mappings::Encoder::twosComplement},
                                   std::pair{"Relative (Binary Offset)", Mappings::Encoder::binaryOffset},
                                   std::pair{"Relative (Sign Magnitude)", Mappings::Encoder::signMagnitude}})
-        enc.addItem(name, true, encoder == e, [this, mapping, e = e] { mappings.setEncoder(mapping, e); });
+        enc.addItem(name, true, encoder == e, [this, mapping, kind = e] { mappings.setEncoder(mapping, kind); });
     menu.addSubMenu("Encoder", enc, !mapping[juce::Identifier("note")] && mapping[juce::Identifier("kind")].toString() == "midi");
     menu.addSeparator();
     menu.addItem("Remove", [this, mapping] { mappings.remove(mapping); });

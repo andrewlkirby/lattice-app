@@ -153,7 +153,7 @@ MainShell::MainShell(SessionController& s, AudioEngine& e, juce::PropertiesFile&
     };
     setFiles = std::make_unique<SetFileActions>(session, settings, jobPool, platform::userDataFolder().getChildFile("Recovery"),
                                                 std::move(fileDialogs));
-    setFiles->onMissingFiles = [this](std::vector<setfiles::Reference> missing) { showMissingFiles(std::move(missing)); };
+    setFiles->onMissingFiles = [this](const std::vector<setfiles::Reference>& missing) { showMissingFiles(missing); };
     actions.newSet = [this] { setFiles->newSet(); };
     actions.openSet = [this] { setFiles->open(); };
     actions.saveSet = [this] { setFiles->save(); };
@@ -167,7 +167,7 @@ MainShell::MainShell(SessionController& s, AudioEngine& e, juce::PropertiesFile&
                                 return t;
                             return devices != nullptr ? devices->editTargetIfFocused() : nullptr;
                         }},
-                       std::move(actions));
+                       actions);
     addViewCommands();
     addFileCommands();
     // The Preferences (4g): shortcuts as saved, and saved whenever they change.
@@ -634,7 +634,7 @@ void MainShell::addFileCommands()
                                   deviceShared->confirm("Find Missing Files", "Every file the set uses is where it should be.", {}, nullptr);
                               return;
                           }
-                          showMissingFiles(std::move(missing));
+                          showMissingFiles(missing);
                       }});
     registry.add({.id = "view.undoHistory",
                   .name = "Show Undo History",
@@ -916,11 +916,11 @@ void MainShell::setUndoHistoryVisible(bool visible)
     resized();
 }
 
-void MainShell::showMissingFiles(std::vector<setfiles::Reference> missing)
+void MainShell::showMissingFiles(const std::vector<setfiles::Reference>& missing)
 {
     if (missingWindow != nullptr)
         delete missingWindow.getComponent();
-    auto* view = new MissingFilesView(session, libraryService->index(), std::move(missing));
+    auto* view = new MissingFilesView(session, libraryService->index(), missing);
     view->setLookAndFeel(&lookAndFeel);
     juce::Component::SafePointer<MissingFilesView> safeView(view);
     view->locate = [this, safeView](int entry) {
@@ -1284,7 +1284,7 @@ juce::Component::SafePointer<juce::Component> MainShell::focusToRestore() const
     return juce::Component::getCurrentlyFocusedComponent();
 }
 
-void MainShell::restoreFocusLater(juce::Component::SafePointer<juce::Component> before)
+void MainShell::restoreFocusLater(const juce::Component::SafePointer<juce::Component>& before)
 {
     // An asynchronous dialog doesn't give the focus back when it closes (only a modal loop would),
     // and Windows may hand it to the window itself, above the shell's key mappings. Once the

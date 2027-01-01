@@ -8,6 +8,8 @@
 #include "hosting/clap/ClapInstance.h"
 #include "hosting/clap/ClapLibrary.h"
 
+#include <utility>
+
 namespace lattice::hosting
 {
 
@@ -353,6 +355,7 @@ void PluginHost::idle()
     loadNext();
 
     std::vector<std::int64_t> ids;
+    ids.reserve(live.size());
     for (const auto& [id, l] : live)
         ids.push_back(id);
     for (const auto id : ids)
@@ -552,10 +555,10 @@ juce::StringArray PluginHost::pagesOf(const juce::ValueTree& device) const
 
 void PluginHost::setPages(juce::ValueTree device, const juce::StringArray& pages, juce::UndoManager* undo)
 {
-    stateOf(device).setProperty(pluginTypes::configured, pages.joinIntoString(" "), undo);
+    stateOf(std::move(device)).setProperty(pluginTypes::configured, pages.joinIntoString(" "), undo);
 }
 
-void PluginHost::addToPages(juce::ValueTree device, const juce::String& parameterId)
+void PluginHost::addToPages(const juce::ValueTree& device, const juce::String& parameterId)
 {
     auto* d = liveDevice(LiveSet::idOf(device));
     const int index = d != nullptr ? d->parameterIndex(parameterId) : -1;
@@ -574,7 +577,7 @@ void PluginHost::addToPages(juce::ValueTree device, const juce::String& paramete
     }
 }
 
-void PluginHost::removeFromPages(juce::ValueTree device, const juce::String& parameterId)
+void PluginHost::removeFromPages(const juce::ValueTree& device, const juce::String& parameterId)
 {
     auto pages = pagesOf(device);
     if (!pages.contains(parameterId))
@@ -603,7 +606,7 @@ bool PluginHost::takesVstPresets(const juce::ValueTree& device) const
     return d != nullptr && d->plugin().getVST3Client() != nullptr;
 }
 
-bool PluginHost::loadVstPreset(juce::ValueTree device, const juce::File& file)
+bool PluginHost::loadVstPreset(const juce::ValueTree& device, const juce::File& file)
 {
     const auto id = LiveSet::idOf(device);
     auto* d = liveDevice(id);
@@ -649,7 +652,7 @@ bool PluginHost::mpeOf(const juce::ValueTree& device) const
     return plugin && plugin->mpe == 1;
 }
 
-void PluginHost::setMpe(juce::ValueTree device, bool on)
+void PluginHost::setMpe(const juce::ValueTree& device, bool on)
 {
     session.beginEdit(on ? "MPE on" : "MPE off", device);
     stateOf(device).setProperty(pluginTypes::mpe, on ? 1 : 0, session.set().undoManager());

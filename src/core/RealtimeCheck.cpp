@@ -47,10 +47,12 @@ ScopedAudioThread::~ScopedAudioThread() noexcept
 ScopedForeignCode::ScopedForeignCode() noexcept : previous(tlsInForeignCode)
 {
     tlsInForeignCode = true;
+    LATTICE_RTSAN_DISABLE();
 }
 
 ScopedForeignCode::~ScopedForeignCode() noexcept
 {
+    LATTICE_RTSAN_ENABLE();
     tlsInForeignCode = previous;
 }
 

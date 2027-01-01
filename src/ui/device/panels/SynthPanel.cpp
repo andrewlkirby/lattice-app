@@ -189,7 +189,7 @@ private:
 class SynthPanel final : public DeviceBody
 {
 public:
-    enum class Page
+    enum class Page : std::uint8_t
     {
         oscillators,
         filter,

@@ -6,7 +6,7 @@
 CPMAddPackage(
     NAME libusb
     VERSION 1.0.30
-    URL https://gh.ali360.cloudns.ch/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2
+    URL https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2
     URL_HASH SHA256=fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf
     DOWNLOAD_ONLY YES)
 

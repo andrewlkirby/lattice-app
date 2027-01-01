@@ -88,9 +88,9 @@ public:
     const juce::String getName() const override { return info.name; }
     void prepareToPlay(double sampleRate, int maximumExpectedSamplesPerBlock) override;
     void releaseResources() override;
-    void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept override LATTICE_NONBLOCKING;
+    void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept LATTICE_NONBLOCKING override;
     using juce::AudioPluginInstance::processBlock;
-    void reset() noexcept override LATTICE_NONBLOCKING;
+    void reset() noexcept LATTICE_NONBLOCKING override;
     bool isBusesLayoutSupported(const BusesLayout& layout) const override;
     double getTailLengthSeconds() const override;
     bool acceptsMidi() const override { return noteInputs > 0; }
@@ -111,7 +111,7 @@ private:
     friend struct ClapHostContext;
     class Events;
 
-    ClapPluginInstance(BusesProperties buses, std::shared_ptr<ClapLibrary> library,
+    ClapPluginInstance(const BusesProperties& buses, std::shared_ptr<ClapLibrary> library,
                        std::unique_ptr<ClapHostContext> context, const clap_plugin_t* plugin,
                        const juce::PluginDescription& description);
     void readExtensions();

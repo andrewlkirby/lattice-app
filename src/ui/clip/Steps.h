@@ -66,7 +66,7 @@ juce::String target(const juce::ValueTree& clip, const std::vector<Step>& held, 
     note's is what it shows). Each change is undoable, a gesture one step. Null for a clip with
     no notes on them. */
 std::unique_ptr<ValueBinding> binding(LiveSet& set, juce::UndoManager* undo, const juce::ValueTree& clip,
-                                      std::vector<Step> held, double stepLength, Field field);
+                                      const std::vector<Step>& held, double stepLength, Field field);
 /** binding() for an address target() made (the part after "notes:"); null if it isn't one. */
 std::unique_ptr<ValueBinding> bindingFor(LiveSet& set, juce::UndoManager* undo, const juce::String& address);
 

@@ -21,7 +21,7 @@ SetFileActions::~SetFileActions()
 
 juce::File SetFileActions::setsFolder() const
 {
-    const juce::File remembered(settings.getValue(lastFolderKey));
+    juce::File remembered(settings.getValue(lastFolderKey));
     if (remembered.isDirectory())
         return remembered;
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Lattice");
@@ -202,8 +202,8 @@ void SetFileActions::saveTo(const juce::File& file, std::function<void(bool)> do
         lastAutosaved = {};
     }
     titleMayHaveChanged();
-    if (done)
-        done(result.wasOk());
+    if (const auto then = std::move(done)) // kept here: it may close what holds the caller's
+        then(result.wasOk());
 }
 
 void SetFileActions::collectAllAndSave()

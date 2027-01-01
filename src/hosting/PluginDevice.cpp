@@ -312,6 +312,8 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
     const int n = io.numSamples;
     blockTime = time;
 
+    const auto allocationsBefore = rt::foreignAllocationsOnThisThread();
+
     // Document values that changed (an edit, undo, a macro), to the plugin.
     const int watching = watchCount.load(std::memory_order_acquire);
     for (int k = 0; k < watching; ++k)
@@ -324,7 +326,9 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
         if (plain == sent[i].load(std::memory_order_relaxed))
             continue;
         sent[i].store(plain, std::memory_order_relaxed);
-        pluginParameters[i]->setValue(toNormalised(p.spec(), plain));
+        const float normalised = toNormalised(p.spec(), plain);
+        const rt::ScopedForeignCode foreign; // the format's own hand-over (JUCE's VST3 takes a lock)
+        pluginParameters[i]->setValue(normalised);
     }
 
     // MIDI in.
@@ -373,11 +377,10 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
 
     {
         const rt::ScopedForeignCode foreign;
-        const auto before = rt::foreignAllocationsOnThisThread();
         instance->processBlock(buffer, midi);
-        if (const auto made = rt::foreignAllocationsOnThisThread() - before; made > 0)
-            allocations.fetch_add(made, std::memory_order_relaxed);
     }
+    if (const auto made = rt::foreignAllocationsOnThisThread() - allocationsBefore; made > 0)
+        allocations.fetch_add(made, std::memory_order_relaxed);
 
     // Audio out (a MIDI effect leaves the chain's audio as it is).
     if (kind() != DeviceKind::MidiEffect)

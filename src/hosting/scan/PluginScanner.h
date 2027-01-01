@@ -25,7 +25,7 @@ public:
         int pollMilliseconds = 10;
     };
 
-    enum class Outcome
+    enum class Outcome : std::uint8_t
     {
         found,     // plugins found
         noPlugins, // the file holds none this format can load

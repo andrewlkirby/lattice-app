@@ -22,7 +22,7 @@ class MixMode final : public Mode
 public:
     explicit MixMode(ModeHost& host);
 
-    enum class Control
+    enum class Control : std::uint8_t
     {
         volume,
         pan,

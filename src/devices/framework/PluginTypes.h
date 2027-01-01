@@ -47,7 +47,7 @@ inline const juce::Identifier window{"pluginWindow"};
 class PluginStandIn final : public StudioDevice
 {
 public:
-    enum class Why
+    enum class Why : std::uint8_t
     {
         loading,
         missing, // not installed (or no plugin host: tests, tools)

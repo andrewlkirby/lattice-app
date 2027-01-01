@@ -1,0 +1,6 @@
+# ThreadSanitizer reports that aren't Lattice's to fix (scripts/linux-test.sh --tsan). Keep each to the
+# one function at fault, with why.
+
+# JUCE 8.0.15's own VST3 hosting and plugin wrapper destroy a MessageManagerLock's mutex while it's
+# still held, on the thread that holds it: untidy, but no race.
+mutex:juce::MessageManagerLock::~MessageManagerLock

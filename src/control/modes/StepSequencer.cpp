@@ -187,7 +187,7 @@ bool StepSequencer::release(const Target& target, int row, int column)
         }
         return area.steps.contains(row, column);
     }
-    const auto h = *it;
+    const auto h = *it; // NOLINT(performance-unnecessary-copy-initialization): the erase takes the original
     held.erase(it);
     if (h.hadNotes && target.clip.isValid())
     {
@@ -244,6 +244,7 @@ void StepSequencer::reset()
 std::vector<steps::Step> StepSequencer::heldSteps() const
 {
     std::vector<steps::Step> out;
+    out.reserve(held.size());
     for (const auto& h : held)
         out.push_back(h.step);
     return out;

@@ -22,7 +22,7 @@ namespace lattice::ui
 class MissingFilesView final : public juce::Component
 {
 public:
-    MissingFilesView(SessionController& session, const library::LibraryIndex& index, std::vector<setfiles::Reference> missing);
+    MissingFilesView(SessionController& session, const library::LibraryIndex& index, const std::vector<setfiles::Reference>& missing);
 
     /** Files in the index with the missing file's name, the newest first. */
     static std::vector<juce::File> candidates(const library::LibraryIndex& index, const juce::File& missing);

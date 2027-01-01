@@ -52,7 +52,7 @@ Library* Library::at(const juce::File& file)
 {
     // Never unloaded: client plugins keep pointers into it for as long as they live.
     static auto* libraries = new std::map<juce::String, std::unique_ptr<Library>>();
-    const auto key = file.getFullPathName();
+    const auto& key = file.getFullPathName();
     if (const auto it = libraries->find(key); it != libraries->end())
         return it->second.get();
     if (!file.existsAsFile())

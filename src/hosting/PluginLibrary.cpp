@@ -331,6 +331,7 @@ void PluginLibrary::scanPass(bool everything, const std::set<std::pair<juce::Str
             file.reason = r.reason;
             file.scanned = juce::Time::currentTimeMillis();
             std::vector<library::StoredPlugin> stored;
+            stored.reserve(r.plugins.size());
             for (const auto& p : r.plugins)
                 stored.push_back({p.key(), file.format, file.identifier,
                                   p.toXml()->toString(juce::XmlElement::TextFormat().singleLine().withoutHeader())});

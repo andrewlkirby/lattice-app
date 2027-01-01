@@ -33,11 +33,11 @@ public:
     ~ValueBinding() override;
 
     /** One parameter of a device in the set (its node in a chain). */
-    static std::unique_ptr<ValueBinding> deviceParameter(LiveSet& set, juce::ValueTree device, ParameterSpec spec);
+    static std::unique_ptr<ValueBinding> deviceParameter(LiveSet& set, const juce::ValueTree& device, ParameterSpec spec);
     /** A property of a model node, written through `set` (the LiveSet setter, so the model's own
         rules apply) and read from the node. */
-    static std::unique_ptr<ValueBinding> property(ParameterSpec spec, juce::UndoManager* undo, juce::ValueTree node,
-                                                  juce::Identifier id, Setter set);
+    static std::unique_ptr<ValueBinding> property(ParameterSpec spec, juce::UndoManager* undo, const juce::ValueTree& node,
+                                                  const juce::Identifier& id, Setter set);
 
     const ParameterSpec& spec() const noexcept { return parameterSpec; }
     /** The tree whose changes can change the value (a device, a track, the set...). */

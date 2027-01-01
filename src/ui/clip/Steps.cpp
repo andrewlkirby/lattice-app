@@ -105,7 +105,7 @@ juce::String target(const juce::ValueTree& clip, const std::vector<Step>& held, 
            fieldName(field);
 }
 
-std::unique_ptr<ValueBinding> binding(LiveSet& set, juce::UndoManager* undo, const juce::ValueTree& clip, std::vector<Step> held,
+std::unique_ptr<ValueBinding> binding(LiveSet& set, juce::UndoManager* undo, const juce::ValueTree& clip, const std::vector<Step>& held,
                                       double stepLength, Field field)
 {
     if (!clip.isValid() || held.empty() || stepLength <= 0.0)
@@ -186,7 +186,7 @@ std::unique_ptr<ValueBinding> bindingFor(LiveSet& set, juce::UndoManager* undo, 
     for (const auto& item : juce::StringArray::fromTokens(parts[2], ",", ""))
         if (item.containsChar(':'))
             held.push_back({item.upToFirstOccurrenceOf(":", false, false).getIntValue(), item.fromFirstOccurrenceOf(":", false, false).getIntValue()});
-    return binding(set, undo, clip, std::move(held), stepLength, *field);
+    return binding(set, undo, clip, held, stepLength, *field);
 }
 
 } // namespace lattice::ui::steps

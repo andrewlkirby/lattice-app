@@ -232,7 +232,7 @@ TEST_CASE("Virtual Push: its display's cells are the encoders: pressed to touch,
     const auto& l = push.layout();
     REQUIRE(l.encoders.size() == 16);
     CHECK(l.encoders[8].getY() > l.encoders[0].getY());
-    CHECK(push.hitTest(l.encoders[11].getCentre()).encoder == 11);
+    CHECK(push.hitAt(l.encoders[11].getCentre()).encoder == 11);
 
     const auto at = l.encoders[3].getCentre();
     const float range = l.unit * 3.0f; // a value's whole range

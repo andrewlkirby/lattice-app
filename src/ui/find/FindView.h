@@ -53,7 +53,8 @@ private:
     void textEditorTextChanged(juce::TextEditor&) override { refresh(); }
     void textEditorReturnKeyPressed(juce::TextEditor&) override { chooseSelected(); }
     void textEditorEscapeKeyPressed(juce::TextEditor&) override { close(); }
-    bool keyPressed(const juce::KeyPress& key, juce::Component*) override;
+    using juce::Component::keyPressed;
+    bool keyPressed(const juce::KeyPress& key, juce::Component*) override; // the field's keys
     void refresh();
     int rowHeight() const;
     int visibleRows() const;

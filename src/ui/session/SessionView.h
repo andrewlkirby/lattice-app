@@ -60,7 +60,7 @@ public:
     /** What's under a point (local coordinates). */
     struct Hit
     {
-        enum class Area
+        enum class Area : std::uint8_t
         {
             none,
             header,

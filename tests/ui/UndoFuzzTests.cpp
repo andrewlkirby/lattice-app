@@ -27,7 +27,7 @@ struct Fixture
         shell->setSize(1600, 1000);
         shell->setDetailVisible(true);
         // Questions are answered yes at once (deleting asks nothing, but a stray dialog must not wait).
-        shell->deviceContext().confirm = [](const juce::String&, const juce::String&, const juce::String&, std::function<void()> yes) {
+        shell->deviceContext().confirm = [](const juce::String&, const juce::String&, const juce::String&, const std::function<void()>& yes) {
             if (yes)
                 yes();
         };

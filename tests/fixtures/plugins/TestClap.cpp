@@ -57,7 +57,7 @@ const char* const synthFeatures[] = {CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN
 const char* const arpFeatures[] = {CLAP_PLUGIN_FEATURE_NOTE_EFFECT, "arpeggiator", nullptr};
 const char* const effectFeatures[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr};
 
-enum class Kind
+enum class Kind : std::uint8_t
 {
     synth,
     arp,

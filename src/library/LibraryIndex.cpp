@@ -442,9 +442,9 @@ LibraryIndex::ScanStats LibraryIndex::scan(const juce::File& place, const std::f
                                            const std::function<void(float)>& progress, const juce::File& within)
 {
     ScanStats stats;
-    const auto placePath = place.getFullPathName();
+    const auto& placePath = place.getFullPathName();
     const auto scope = within == juce::File() ? place : within;
-    const auto scopePath = scope.getFullPathName();
+    const auto& scopePath = scope.getFullPathName();
     const auto prefix = withSeparator(scopePath);
 
     // What the index has now, in this scope.
@@ -481,7 +481,7 @@ LibraryIndex::ScanStats LibraryIndex::scan(const juce::File& place, const std::f
     };
 
     const auto visit = [&](const juce::File& f) {
-        const auto key = f.getFullPathName();
+        const auto& key = f.getFullPathName();
         auto found = known.find(key);
         if (found != known.end())
         {

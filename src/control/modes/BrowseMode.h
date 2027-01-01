@@ -43,7 +43,7 @@ public:
     int sourceIndex() const;
 
     /** What the lower buttons do. */
-    enum class Action
+    enum class Action : std::uint8_t
     {
         load,
         open,

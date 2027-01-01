@@ -23,7 +23,7 @@ namespace lattice::ui
 class TrackTuningControls final : public juce::Component, private TuningRegistry::Listener, private juce::ValueTree::Listener
 {
 public:
-    enum class Layout
+    enum class Layout : std::uint8_t
     {
         stacked, // three rows: tuning; high notes; bend mode and range (a mixer strip)
         row      // one row, left to right (the Tuning view's bar)

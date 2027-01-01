@@ -418,12 +418,12 @@ std::unique_ptr<ClapPluginInstance> ClapPluginInstance::create(const juce::Plugi
             }
 
     std::unique_ptr<ClapPluginInstance> instance(
-        new ClapPluginInstance(std::move(buses), std::move(library), std::move(context), plugin, description));
+        new ClapPluginInstance(buses, std::move(library), std::move(context), plugin, description));
     instance->setRateAndBufferSizeDetails(sampleRate, blockSize);
     return instance;
 }
 
-ClapPluginInstance::ClapPluginInstance(BusesProperties buses, std::shared_ptr<ClapLibrary> lib,
+ClapPluginInstance::ClapPluginInstance(const BusesProperties& buses, std::shared_ptr<ClapLibrary> lib,
                                        std::unique_ptr<ClapHostContext> context, const clap_plugin_t* p,
                                        const juce::PluginDescription& description)
     : juce::AudioPluginInstance(buses), library(std::move(lib)), host(std::move(context)), plugin(p), info(description)

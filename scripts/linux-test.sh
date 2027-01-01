@@ -9,6 +9,8 @@
 #     --clang       build with Clang instead of GCC
 #     --tidy        also run the clang-tidy performance-* checks (implies --clang)
 #     --all-tests   include the heavy tags ([slow] [bench] [stress] [hardware] [timing])
+#     --nightly     include [slow] and [stress], but not what needs a quiet machine or hardware
+#                   ([bench] [hardware] [timing]): what CI runs each night
 #     --callgrind   also count the engine and UI benchmarks' instructions and compare them with
 #                   docs/perf/baselines/{engine,ui}-callgrind.txt (fails if more than 5% higher)
 #     --update-baseline  like --callgrind, but write the count as the new baseline
@@ -28,6 +30,7 @@ preset=linux-release
 clang=0
 tidy=0
 all_tests=0
+nightly=0
 callgrind=0
 update_baseline=0
 shell=0
@@ -41,10 +44,11 @@ for arg in "$@"; do
         --clang) clang=1 ;;
         --tidy) tidy=1; clang=1 ;;
         --all-tests) all_tests=1 ;;
+        --nightly) nightly=1 ;;
         --callgrind) callgrind=1 ;;
         --update-baseline) callgrind=1; update_baseline=1 ;;
         --shell) shell=1 ;;
-        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -97,11 +101,13 @@ cmake --build "$build_dir" --parallel 4
 echo "== Test"
 ctest_args=(--test-dir "$build_dir" --output-on-failure --no-tests=error)
 if [[ $all_tests -eq 0 ]]; then
-    if [[ $preset == linux-debug ]]; then
-        ctest_args+=(-LE "slow|bench|stress|hardware|timing|heavy") # unoptimised DSP measurements: Release runs them
-    else
-        ctest_args+=(-LE "slow|bench|stress|hardware|timing")
-    fi
+    exclude="bench|hardware|timing"
+    [[ $nightly -eq 1 ]] || exclude+="|slow|stress"
+    [[ $preset == linux-debug ]] && exclude+="|heavy" # unoptimised DSP measurements: Release runs them
+    ctest_args+=(-LE "$exclude")
+fi
+if [[ $preset == linux-tsan ]]; then
+    export TSAN_OPTIONS="suppressions=/src/scripts/tsan-suppressions.txt${TSAN_OPTIONS:+:$TSAN_OPTIONS}"
 fi
 xvfb-run -a ctest "${ctest_args[@]}"
 

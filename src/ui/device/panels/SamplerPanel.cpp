@@ -36,7 +36,7 @@ juce::String noteNameFor(double hz)
 class WaveformView final : public juce::Component, private juce::ValueTree::Listener
 {
 public:
-    enum class Marker
+    enum class Marker : std::uint8_t
     {
         none,
         start,

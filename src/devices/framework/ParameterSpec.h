@@ -137,7 +137,7 @@ struct ParameterSpec
         `decimals` decimals, a "+" on positive numbers if `withSign`, then `suffix`; and reads a typed
         number the same way, so what's typed means what's shown (typing "60" where a fraction shows
         as a percentage sets 0.6, not 60). */
-    ParameterSpec&& shownScaled(double scale, juce::String suffix, int decimals = 0, bool withSign = false,
+    ParameterSpec&& shownScaled(double scale, const juce::String& suffix, int decimals = 0, bool withSign = false,
                                 double offset = 0.0) &&;
     /** A fraction of 1 shown as a percentage: 0.6 is "60 %" (or "+60 %" with the sign). */
     ParameterSpec&& shownAsPercent(int decimals = 0, bool withSign = false) &&

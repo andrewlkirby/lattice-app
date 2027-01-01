@@ -30,10 +30,14 @@
 #if __has_feature(realtime_sanitizer)
 #include <sanitizer/rtsan_interface.h>
 #define LATTICE_RT_NONBLOCKING_SYSCALL const __rtsan::ScopedDisabler latticeNonBlockingSyscall
+#define LATTICE_RTSAN_DISABLE() __rtsan_disable() // for ScopedForeignCode; they nest
+#define LATTICE_RTSAN_ENABLE() __rtsan_enable()
 #endif
 #endif
 #ifndef LATTICE_RT_NONBLOCKING_SYSCALL
 #define LATTICE_RT_NONBLOCKING_SYSCALL static_cast<void>(0)
+#define LATTICE_RTSAN_DISABLE() static_cast<void>(0)
+#define LATTICE_RTSAN_ENABLE() static_cast<void>(0)
 #endif
 
 namespace lattice::rt
@@ -59,7 +63,8 @@ private:
     guard's lifetime: allocations and deallocations made in it aren't violations, since they can't
     be fixed here, but they are counted (foreignAllocationsOnThisThread()), so a plugin that
     allocates can be shown (docs/07-m6-plugins-external.md, 6b). Only what goes through Lattice's
-    allocator is seen: on Windows a plugin has its own. Nests correctly. */
+    allocator is seen: on Windows a plugin has its own. RTSan is off in it, for the same reason. Nests
+    correctly. */
 class ScopedForeignCode
 {
 public:

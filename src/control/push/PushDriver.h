@@ -101,7 +101,6 @@ private:
     void sendClock();
     bool anyAnimatedShown() const noexcept;
 
-    Model model;
     SurfaceCapabilities caps;
     generic::MidiSender& out;
     std::function<double()> beatNow;

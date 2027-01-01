@@ -13,7 +13,7 @@ namespace lattice::ui
     selected track; clicking a return's header or the master shows theirs. */
 struct DeviceOwner
 {
-    enum class Kind
+    enum class Kind : std::uint8_t
     {
         track,
         returnTrack,

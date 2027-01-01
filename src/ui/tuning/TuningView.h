@@ -70,7 +70,7 @@ public:
     TuningView(SessionController& session, TuningRegistry& tunings, SessionSelectionModel& selection, Actions actions);
     ~TuningView() override;
 
-    enum class Column
+    enum class Column : std::uint8_t
     {
         index,
         hz,
@@ -103,7 +103,7 @@ public:
     void copyToClipboard();
 
     // --- Exporting (docs/07-m6-plugins-external.md, 6c) --------------------------------------------
-    enum class ExportFormat
+    enum class ExportFormat : std::uint8_t
     {
         tun,     // AnaMark .tun: every note's exact frequency
         scala,   // .scl, with a .kbm of the same name beside it

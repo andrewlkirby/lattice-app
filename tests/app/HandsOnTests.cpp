@@ -100,6 +100,7 @@ struct App
         render(4800);
         frame();
         std::vector<float> peaks;
+        peaks.reserve(set().numTracks());
         for (int t = 0; t < set().numTracks(); ++t)
             peaks.push_back(shell().feed().trackPeaks(t)[0]);
         if (snapshot != nullptr)
@@ -423,7 +424,7 @@ namespace juce::detail
 bool dispatchNextMessageOnSystemQueue(bool returnIfNoPendingMessages); // juce_events' own message pump
 }
 
-TEST_CASE("Hands-on 4e, 5.7: with the keys in the browser, letters play the computer keyboard", "[app][handson]")
+TEST_CASE("Hands-on 4e, 5.7: with the keys in the browser, letters play the computer keyboard", "[app][handson][focus]")
 {
     // Through the window's peer, as Windows sends keys: to the focused component, then up. A dialog
     // another test left open would be modal and take the keys (a test once left an alert up).

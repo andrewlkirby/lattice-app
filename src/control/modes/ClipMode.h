@@ -49,7 +49,7 @@ public:
     juce::String targetFor(const juce::String& value) const;
 
     /** What the lower buttons (or, without them, the grid's bottom row) do. */
-    enum class Action
+    enum class Action : std::uint8_t
     {
         duplicateLoop,
         doubleLoop,

@@ -3,6 +3,8 @@
 // The arithmetic of the racks' panels (docs/05-m4-ui.md, 4d; Tests, item 1: "fitting macros into
 // rows", "zone-editor handle math"), kept apart from drawing so tests can check it.
 
+#include <cstdint>
+
 namespace lattice::ui::rackmath
 {
 
@@ -27,7 +29,7 @@ struct Zone
     bool operator==(const Zone&) const = default;
 };
 
-enum class ZoneHandle
+enum class ZoneHandle : std::uint8_t
 {
     none,
     low,      // the left end

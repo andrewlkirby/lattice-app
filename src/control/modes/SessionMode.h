@@ -69,7 +69,7 @@ public:
     void padMap(PadNoteMap& map) override;
 
 private:
-    enum class Modifier
+    enum class Modifier : std::uint8_t
     {
         none,
         stopClip,

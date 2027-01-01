@@ -79,7 +79,6 @@ struct Fixture
             if (auto* b = bindingOf(e->component.getComponent()); b != nullptr && (b->target == targetOrName || (b->target.isEmpty() && b->spec().name == targetOrName)))
                 return *b;
         FAIL("No control for " << targetOrName);
-        throw std::logic_error("unreachable");
     }
     /** Renders on (as the engine keeps playing) and returns the output's peak over the second half. */
     float level(int samples = 9600)

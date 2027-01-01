@@ -190,6 +190,14 @@ if(TARGET LatticeTestPlugin_LV2)
     target_compile_definitions(lattice_tests PRIVATE "LATTICE_TEST_LV2=\"$<TARGET_FILE_DIR:LatticeTestPlugin_LV2>\"")
 endif()
 
+# Sanitized, the plugin takes the sanitizer's runtime from the program that loads it (Clang never
+# links it into a library), so its symbols are undefined until then; JUCE asks for none to be.
+if((LATTICE_RTSAN OR LATTICE_TSAN) AND NOT APPLE)
+    foreach(_lattice_format IN LISTS _lattice_test_plugin_formats)
+        target_link_options(LatticeTestPlugin_${_lattice_format} PRIVATE "LINKER:-z,undefs")
+    endforeach()
+endif()
+
 add_dependencies(lattice_tests LatticePluginScanner)
 # Beside the tests too, where a shell's plugin library looks for it (PluginLibrary::scannerBesideApp).
 add_custom_command(TARGET lattice_tests POST_BUILD
@@ -199,10 +207,26 @@ target_compile_definitions(lattice_tests PRIVATE "LATTICE_PLUGIN_SCANNER=\"$<TAR
 
 # Tags become ctest labels. Heavy tags ([slow] [bench] [stress] [hardware] [timing]) are left out
 # of the default runs with: ctest -LE "slow|bench|stress|hardware|timing"
+# The long ones get longer before they count as hung: an unoptimised or sanitized build is many
+# times slower.
 catch_discover_tests(lattice_tests
+    TEST_SPEC "~[slow]~[stress]~[focus]"
     ADD_TAGS_AS_LABELS
     DISCOVERY_MODE PRE_TEST
     PROPERTIES TIMEOUT 120)
+catch_discover_tests(lattice_tests
+    TEST_SPEC "[slow],[stress]"
+    ADD_TAGS_AS_LABELS
+    DISCOVERY_MODE PRE_TEST
+    PROPERTIES TIMEOUT 900)
+# These need the keyboard focus, which another test's window can take: nothing runs beside them.
+if(WIN32)
+    catch_discover_tests(lattice_tests
+        TEST_SPEC "[focus]"
+        ADD_TAGS_AS_LABELS
+        DISCOVERY_MODE PRE_TEST
+        PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+endif()
 
 # The device tests again on the SSE2 kernels (docs/perf/avx2-plan.md, "Testing"): on an AVX2
 # machine the run above takes the AVX2 paths, this one the SSE2 ones.

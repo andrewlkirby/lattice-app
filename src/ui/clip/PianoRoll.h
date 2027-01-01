@@ -136,7 +136,7 @@ public:
 
     struct Hit
     {
-        enum class Area
+        enum class Area : std::uint8_t
         {
             none,
             key,         // the ruler
@@ -236,7 +236,7 @@ private:
     juce::ScrollBar vertical{true}, horizontal{false};
 
     // The gesture in progress.
-    enum class Gesture
+    enum class Gesture : std::uint8_t
     {
         none,
         moveNotes,

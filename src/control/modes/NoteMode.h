@@ -61,7 +61,7 @@ public:
     void display(DisplayFrame& frame) override;
 
     /** What the pads are now. */
-    enum class Pads
+    enum class Pads : std::uint8_t
     {
         play,      // notes to play (the layout)
         sequencer, // the melodic step sequencer

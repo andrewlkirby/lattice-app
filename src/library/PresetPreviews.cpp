@@ -28,6 +28,7 @@ std::vector<Note> instrumentPhrase()
 {
     std::vector<Note> notes;
     const int arpeggio[] = {48, 55, 60, 64};
+    notes.reserve(4);
     for (int i = 0; i < 4; ++i)
         notes.push_back({0.25 * i, 0.22, arpeggio[i], 96});
     for (const int n : {60, 64, 67})

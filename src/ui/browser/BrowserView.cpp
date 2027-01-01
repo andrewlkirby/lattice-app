@@ -453,7 +453,7 @@ public:
 
     struct Entry
     {
-        enum class Type
+        enum class Type : std::uint8_t
         {
             heading,
             source,

@@ -16,7 +16,7 @@ public:
     /** device, tuning: what shows for the Device and Tuning views. */
     DetailView(ClipView& clipView, juce::Component& device, juce::Component& tuning);
 
-    enum class Page
+    enum class Page : std::uint8_t
     {
         clip,
         device,

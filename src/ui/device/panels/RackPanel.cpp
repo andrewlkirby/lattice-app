@@ -29,7 +29,7 @@ const juce::Identifier macroCountId{"macroCount"};
 const juce::Identifier tunedPadsId{"tunedPads"};
 
 /** A binding to a property of a rack chain (its mix, its choke group, its play note). */
-std::unique_ptr<ValueBinding> chainValue(DeviceContext& c, juce::ValueTree chain, ParameterSpec spec, juce::Identifier id)
+std::unique_ptr<ValueBinding> chainValue(DeviceContext& c, juce::ValueTree chain, ParameterSpec spec, const juce::Identifier& id)
 {
     auto* set = &c.set();
     const bool flag = spec.kind == ParamKind::Bool;
@@ -1082,8 +1082,8 @@ private:
         const int current = rack.getProperty(ids::padPage, 0);
         for (const auto& [size, name] : {std::pair{0, "Fit the Space"}, std::pair{16, "16 Pads (4 x 4)"}, std::pair{32, "32 Pads (4 x 8)"},
                                          std::pair{64, "64 Pads (8 x 8)"}})
-            m.addItem(name, true, current == size, [this, size = size] {
-                rack.setProperty(ids::padPage, size, nullptr);
+            m.addItem(name, true, current == size, [this, pads = size] {
+                rack.setProperty(ids::padPage, pads, nullptr);
                 if (context.view != nullptr)
                     context.view->requestLayout();
                 repaint();
@@ -1298,7 +1298,7 @@ private:
         else if (tree.hasType("MACRO") && tree.getParent().getParent() == node)
             pending |= renameMacros;
         else if (tree.hasType(ids::rackChain) && tree.getParent().getParent() == node)
-            pending |= refreshChains | (property == ids::receiveNote ? rebuildChains : 0u);
+            pending |= refreshChains | (property == ids::receiveNote ? static_cast<unsigned>(rebuildChains) : 0u);
         else if (tree.hasType(ids::mapping) && tree.getParent().getParent() == node)
             return; // a range: its boxes follow it
         else if (tree == node && (property == ids::padStart || property == ids::padPage))
@@ -1307,8 +1307,8 @@ private:
             return;
         triggerAsyncUpdate();
     }
-    void valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child) override { childrenChanged(parent, child); }
-    void valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int) override { childrenChanged(parent, child); }
+    void valueTreeChildAdded(juce::ValueTree& parent, juce::ValueTree& child) override { listChanged(parent, child); }
+    void valueTreeChildRemoved(juce::ValueTree& parent, juce::ValueTree& child, int) override { listChanged(parent, child); }
     void valueTreeChildOrderChanged(juce::ValueTree& parent, int, int) override
     {
         if (parent.hasType(ids::rackChains) && parent.getParent() == node)
@@ -1317,7 +1317,7 @@ private:
             triggerAsyncUpdate();
         }
     }
-    void childrenChanged(juce::ValueTree& parent, juce::ValueTree& child)
+    void listChanged(juce::ValueTree& parent, juce::ValueTree& child)
     {
         if (parent.hasType(ids::rackChains) && parent.getParent() == node)
             pending |= rebuildChains;
@@ -1358,7 +1358,7 @@ private:
         widthChanged();
     }
 
-    enum : unsigned
+    enum : std::uint8_t
     {
         rebuildMacros = 1,
         renameMacros = 2,

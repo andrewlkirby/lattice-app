@@ -186,7 +186,7 @@ juce::File LearnWizard::save(bool add)
         message = "Couldn't make the folder " + folder.getFullPathName() + ".";
         return {};
     }
-    const auto file = folder.getNonexistentChildFile(juce::File::createLegalFileName(d.name), ".surface.json", false);
+    auto file = folder.getNonexistentChildFile(juce::File::createLegalFileName(d.name), ".surface.json", false);
     if (!file.replaceWithText(d.toJson()))
     {
         message = "Couldn't write " + file.getFullPathName() + ".";

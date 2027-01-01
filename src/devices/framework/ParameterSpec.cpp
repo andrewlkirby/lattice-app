@@ -37,7 +37,7 @@ std::optional<double> leadingNumber(const juce::String& t)
 }
 } // namespace
 
-ParameterSpec&& ParameterSpec::shownScaled(double scale, juce::String suffix, int decimals, bool withSign,
+ParameterSpec&& ParameterSpec::shownScaled(double scale, const juce::String& suffix, int decimals, bool withSign,
                                            double offset) &&
 {
     formatter = [scale, suffix, decimals, withSign, offset](float plain) {

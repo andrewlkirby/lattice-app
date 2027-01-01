@@ -55,7 +55,6 @@ scan::ScannedPlugin clapPlugin(const juce::String& name, const juce::File& file 
         if (p.description.name == name)
             return p;
     FAIL("no " << name << " in " << file.getFullPathName() << ": " << error);
-    return {};
 }
 
 scan::ScannedPlugin vst3Plugin()

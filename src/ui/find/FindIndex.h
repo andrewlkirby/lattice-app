@@ -23,7 +23,7 @@ namespace lattice::ui
 class FindIndex
 {
 public:
-    enum class Kind
+    enum class Kind : std::uint8_t
     {
         parameter, // a device's
         mixer,     // a track's, return's or the master's volume, pan, sends, switches

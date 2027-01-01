@@ -278,7 +278,7 @@ Change reverse(const Notes& notes, const Indices& selected)
     if (selected.empty())
         return {};
     const auto [from, to] = spanOf(notes, selected);
-    return each(notes, selected, [from = from, to = to](NoteData& n) { n.start = from + to - endOf(n); });
+    return each(notes, selected, [ends = from + to](NoteData& n) { n.start = ends - endOf(n); });
 }
 
 Change invert(const Notes& notes, const Indices& selected)

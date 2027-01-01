@@ -89,7 +89,7 @@ public:
         bool strip = false;
         int encoder = -1;
     };
-    Hit hitTest(juce::Point<float> p) const;
+    Hit hitAt(juce::Point<float> p) const;
     /** The velocity a click at p gives the pad (0..1]. */
     float velocityAt(int pad, juce::Point<float> p) const;
     /** The strip's position at a point: 0 at its bottom, 1 at its top. */

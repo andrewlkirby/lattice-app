@@ -42,6 +42,7 @@ struct Fixture
         render(480);
         renderer.attach(session); // record each track's events (its processor may be new)
         std::vector<std::size_t> before;
+        before.reserve(set().numTracks());
         for (int t = 0; t < set().numTracks(); ++t)
             before.push_back(renderer.noteOns(set().trackId(t)).size());
         engine.midiInput().push(juce::MidiMessage::noteOn(channel, 60, static_cast<juce::uint8>(100)), source);

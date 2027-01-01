@@ -73,7 +73,7 @@ struct Fixture
                                                                 .tunings = tunings,
                                                                 .jobs = jobs});
         context->confirm = [this](const juce::String&, const juce::String& question, const juce::String& yesText,
-                                  std::function<void()> yes) {
+                                  const std::function<void()>& yes) {
             questions.add(question);
             if (answerYes && yesText.isNotEmpty() && yes)
                 yes();

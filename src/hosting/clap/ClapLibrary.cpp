@@ -44,7 +44,7 @@ std::shared_ptr<ClapLibrary> ClapLibrary::open(const juce::File& file, juce::Str
 {
     JUCE_ASSERT_MESSAGE_THREAD
     static std::map<juce::String, std::weak_ptr<ClapLibrary>> loaded;
-    const auto key = file.getFullPathName();
+    const auto& key = file.getFullPathName();
     if (const auto it = loaded.find(key); it != loaded.end())
         if (auto existing = it->second.lock())
             return existing;

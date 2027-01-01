@@ -7,7 +7,7 @@
 namespace lattice::ui
 {
 
-MissingFilesView::MissingFilesView(SessionController& s, const library::LibraryIndex& i, std::vector<setfiles::Reference> missing)
+MissingFilesView::MissingFilesView(SessionController& s, const library::LibraryIndex& i, const std::vector<setfiles::Reference>& missing)
     : session(s), index(i)
 {
     setTitle("Missing files");
@@ -42,6 +42,7 @@ std::vector<juce::File> MissingFilesView::candidates(const library::LibraryIndex
             found.push_back(item);
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.modified > b.modified; });
     std::vector<juce::File> out;
+    out.reserve(found.size());
     for (const auto& item : found)
         out.push_back(item.file());
     return out;

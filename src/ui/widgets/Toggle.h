@@ -17,7 +17,7 @@ namespace lattice::ui
 class Toggle final : public juce::Button
 {
 public:
-    enum class Role
+    enum class Role : std::uint8_t
     {
         accent,
         play,

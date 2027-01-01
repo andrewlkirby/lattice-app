@@ -214,7 +214,7 @@ void VirtualPush::lookAndFeelChanged()
     repaint();
 }
 
-VirtualPush::Hit VirtualPush::hitTest(juce::Point<float> p) const
+VirtualPush::Hit VirtualPush::hitAt(juce::Point<float> p) const
 {
     for (std::size_t i = 0; i < places.pads.size(); ++i)
         if (places.pads[i].contains(p))
@@ -506,7 +506,7 @@ void VirtualPush::release(const Target& t)
 
 void VirtualPush::mouseDown(const juce::MouseEvent& e)
 {
-    const auto hit = hitTest(e.position);
+    const auto hit = hitAt(e.position);
     if (hit.encoder >= 0)
     {
         Target target;
@@ -611,7 +611,7 @@ void VirtualPush::mouseUp(const juce::MouseEvent& e)
 
 void VirtualPush::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    const auto hit = hitTest(e.position);
+    const auto hit = hitAt(e.position);
     if (hit.encoder < 0 || wheel.deltaY == 0.0f)
     {
         juce::Component::mouseWheelMove(e, wheel);

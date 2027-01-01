@@ -12,7 +12,7 @@ namespace lattice
     is [Info]'s Name, if any. Keys and section names ignore case; ';' starts a comment. */
 struct TunParser
 {
-    static TuningLoadResult parse(const juce::String& text, juce::String id, juce::String name, juce::String sourceDescription);
+    static TuningLoadResult parse(const juce::String& text, juce::String id, const juce::String& name, juce::String sourceDescription);
 };
 
 } // namespace lattice

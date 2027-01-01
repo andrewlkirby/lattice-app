@@ -54,7 +54,7 @@ void addDeviceCommands(CommandRegistry& registry, DeviceView& view)
                   .description = "Turns the selected device on or off.",
                   .perform =
                       [&view, &context] {
-                          auto d = view.selectedDevice();
+                          const auto& d = view.selectedDevice();
                           context.beginEdit(static_cast<bool>(d.getProperty(ids::enabled, true)) ? "Device off" : "Device on", d);
                           context.set().setDeviceEnabled(d, !static_cast<bool>(d.getProperty(ids::enabled, true)));
                       },

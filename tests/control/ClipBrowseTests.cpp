@@ -238,7 +238,7 @@ struct ShellFixture
         shell->setSize(1600, 1000);
         shell->setBrowserVisible(true);
         shell->setDetailVisible(true);
-        shell->deviceContext().confirm = [](const juce::String&, const juce::String&, const juce::String&, std::function<void()> ok) {
+        shell->deviceContext().confirm = [](const juce::String&, const juce::String&, const juce::String&, const std::function<void()>& ok) {
             if (ok)
                 ok();
         };

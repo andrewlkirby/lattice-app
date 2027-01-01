@@ -10,7 +10,7 @@ namespace lattice::ui
     scene2). Commands such as Duplicate, Delete, Copy and Launch act on it. */
 struct SessionSelection
 {
-    enum class Kind
+    enum class Kind : std::uint8_t
     {
         slot,
         scene,

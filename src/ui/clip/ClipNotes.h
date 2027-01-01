@@ -21,7 +21,7 @@ public:
     ClipNotes() = default;
     ~ClipNotes() override;
 
-    void setClip(juce::ValueTree clip);
+    void setClip(const juce::ValueTree& clip);
     const juce::ValueTree& clip() const noexcept { return clipTree; }
     bool hasClip() const noexcept { return clipTree.isValid(); }
 

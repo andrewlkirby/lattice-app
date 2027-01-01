@@ -27,7 +27,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cpm-cache
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
+          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt', 'cmake/*.cmake') }}
       - name: Configure
         run: cmake --preset windows-${{ matrix.config }} -DLATTICE_WARNINGS_AS_ERRORS=ON
       - name: Build
@@ -62,7 +62,7 @@ jobs:
             -v "$PWD:/src" -v "$HOME/lattice-cache:/cache" \
             lattice-linux:latest \
             bash /src/scripts/linux-test.sh --inside ${{ matrix.mode }} \
-            ${{ github.event_name == 'schedule' && '--all-tests' || '' }} \
+            ${{ github.event_name == 'schedule' && '--nightly' || '' }} \
             ${{ github.event_name == 'schedule' && matrix.mode == '' && '--callgrind' || '' }}
 
   macos:
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cpm-cache
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
+          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt', 'cmake/*.cmake') }}
       - run: brew install ninja
       - name: Configure
         run: cmake --preset macos-release -DLATTICE_WARNINGS_AS_ERRORS=ON

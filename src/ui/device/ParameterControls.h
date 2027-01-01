@@ -15,7 +15,7 @@ namespace lattice::ui
 {
 
 /** How a device parameter shows in a panel. */
-enum class ControlStyle
+enum class ControlStyle : std::uint8_t
 {
     automatic, // a knob for a continuous value, a number box for a choice or a whole number, a toggle for on/off
     knob,

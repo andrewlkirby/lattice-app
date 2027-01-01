@@ -13,7 +13,7 @@ namespace lattice::hosting
 {
 
 /** How the browser groups the plugins. */
-enum class PluginGrouping
+enum class PluginGrouping : std::uint8_t
 {
     vendor = 0,
     format = 1,

@@ -20,7 +20,7 @@ juce::String unquoted(const juce::String& value)
 }
 } // namespace
 
-TuningLoadResult TunParser::parse(const juce::String& text, juce::String id, juce::String name, juce::String sourceDescription)
+TuningLoadResult TunParser::parse(const juce::String& text, juce::String id, const juce::String& name, juce::String sourceDescription)
 {
     juce::StringArray lines;
     lines.addLines(text);

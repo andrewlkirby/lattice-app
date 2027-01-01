@@ -37,7 +37,7 @@ juce::String ValueBinding::targetOf(const juce::ValueTree& node, const juce::Ide
     return id != 0 ? "node:" + juce::String(id) + "/" + property.toString() : juce::String();
 }
 
-std::unique_ptr<ValueBinding> ValueBinding::deviceParameter(LiveSet& liveSet, juce::ValueTree device, ParameterSpec spec)
+std::unique_ptr<ValueBinding> ValueBinding::deviceParameter(LiveSet& liveSet, const juce::ValueTree& device, ParameterSpec spec)
 {
     const auto id = spec.id;
     const auto fallback = static_cast<double>(spec.defaultValue);
@@ -53,7 +53,7 @@ std::unique_ptr<ValueBinding> ValueBinding::deviceParameter(LiveSet& liveSet, ju
 }
 
 std::unique_ptr<ValueBinding> ValueBinding::property(ParameterSpec spec, juce::UndoManager* undoManager,
-                                                     juce::ValueTree node, juce::Identifier id, Setter setter)
+                                                     const juce::ValueTree& node, const juce::Identifier& id, Setter setter)
 {
     const auto fallback = static_cast<double>(spec.defaultValue);
     auto binding = std::make_unique<ValueBinding>(

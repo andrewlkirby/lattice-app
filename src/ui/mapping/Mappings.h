@@ -37,18 +37,18 @@ namespace lattice::ui
 class Mappings final
 {
 public:
-    enum class Mode
+    enum class Mode : std::uint8_t
     {
         off,
         midi,
         key
     };
-    enum class Takeover
+    enum class Takeover : std::uint8_t
     {
         pickup,
         scaling
     };
-    enum class Encoder
+    enum class Encoder : std::uint8_t
     {
         absolute,
         twosComplement, // 1..63 up, 127..65 down
@@ -135,7 +135,6 @@ private:
         juce::int64 touched = 0;
     };
     std::map<juce::String, Held> state; // by mapping uid
-    juce::int64 nextUid = 1;
 };
 
 } // namespace lattice::ui

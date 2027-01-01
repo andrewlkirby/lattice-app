@@ -23,7 +23,7 @@ constexpr float pulseLow = 0.25f;
 } // namespace
 
 PushDriver::PushDriver(Model m, generic::MidiSender& output, LinkOpener opener, std::function<double()> beat)
-    : model(m), caps(m == Model::push2 ? presets::push2() : presets::push3()), out(output), beatNow(std::move(beat)), theme(ui::Theme::dark())
+    : caps(m == Model::push2 ? presets::push2() : presets::push3()), out(output), beatNow(std::move(beat)), theme(ui::Theme::dark())
 {
     // Push 3's MPE waits for a unit to test with: its pads as Push 2's until then.
     caps.aftertouch = Aftertouch::polyphonic;

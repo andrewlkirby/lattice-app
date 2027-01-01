@@ -271,7 +271,7 @@ TEST_CASE("Launching while stopped starts the transport and the clip at once", "
 
 // --- 3. Note timing --------------------------------------------------------------------------------
 
-TEST_CASE("Note timing: notes land on their exact samples, across loop wraps", "[engine][timing]")
+TEST_CASE("Note timing: notes land on their exact samples, across loop wraps", "[engine][transport]")
 {
     forEveryPattern([](Fixture& f) {
         addClip(f.set(), 0, 0, 1.0, {note(60, 0.0, 0.25), note(62, 0.5, 0.25)});
@@ -293,7 +293,7 @@ TEST_CASE("Note timing: notes land on their exact samples, across loop wraps", "
     });
 }
 
-TEST_CASE("Note timing: a loop shorter than a block wraps several times within it", "[engine][timing]")
+TEST_CASE("Note timing: a loop shorter than a block wraps several times within it", "[engine][transport]")
 {
     forEveryPattern([](Fixture& f) {
         f.set().setTempo(999.0);
@@ -320,7 +320,7 @@ TEST_CASE("Note timing: a loop shorter than a block wraps several times within i
     });
 }
 
-TEST_CASE("Note timing: a start marker and a loop region", "[engine][timing]")
+TEST_CASE("Note timing: a start marker and a loop region", "[engine][transport]")
 {
     forEveryPattern([](Fixture& f) {
         // Plays 1..4 once (prelude), then loops 2..4.
@@ -338,7 +338,7 @@ TEST_CASE("Note timing: a start marker and a loop region", "[engine][timing]")
     });
 }
 
-TEST_CASE("Note timing: a non-looping clip plays once and stops", "[engine][timing]")
+TEST_CASE("Note timing: a non-looping clip plays once and stops", "[engine][transport]")
 {
     forEveryPattern([](Fixture& f) {
         auto clip = addClip(f.set(), 0, 0, 2.0, {note(60, 0.0, 0.5), note(61, 1.0, 4.0)});

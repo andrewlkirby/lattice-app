@@ -9,7 +9,7 @@ namespace lattice::ui
 
 /** The UI's own icons (docs/05-m4-ui.md, "Theme and scaling": vector, our own), as paths in a
     unit square, so they're sharp at every zoom and drawn in the theme's colours. */
-enum class Icon
+enum class Icon : std::uint8_t
 {
     power,      // a device's on/off switch
     foldOpen,   // ▾ shown unfolded (click folds)

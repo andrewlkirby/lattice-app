@@ -38,11 +38,11 @@ struct Answers
     SetFileActions::Dialogs dialogs()
     {
         SetFileActions::Dialogs d;
-        d.ask = [this](const juce::String& title, const juce::String&, const juce::StringArray&, std::function<void(int)> answer) {
+        d.ask = [this](const juce::String& title, const juce::String&, const juce::StringArray&, const std::function<void(int)>& answer) {
             asked.add(title);
             answer(button);
         };
-        d.chooseFile = [this](const juce::String&, const juce::File&, const juce::String&, bool, std::function<void(const juce::File&)> chosen) {
+        d.chooseFile = [this](const juce::String&, const juce::File&, const juce::String&, bool, const std::function<void(const juce::File&)>& chosen) {
             ++chooses;
             chosen(choose);
         };

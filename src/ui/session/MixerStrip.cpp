@@ -49,7 +49,7 @@ bool feedsASidechain(const LiveSet& set, std::int64_t trackId)
 
 /** A toggle bound to a flag of a track (mute shown as "on", solo, arm). */
 std::unique_ptr<Toggle> flagToggle(const juce::String& name, Toggle::Role role, const juce::String& caption,
-                                   juce::UndoManager* undo, juce::ValueTree node, juce::Identifier id, bool inverted,
+                                   juce::UndoManager* undo, const juce::ValueTree& node, const juce::Identifier& id, bool inverted,
                                    std::function<void(bool)> set)
 {
     auto binding = std::make_unique<ValueBinding>(

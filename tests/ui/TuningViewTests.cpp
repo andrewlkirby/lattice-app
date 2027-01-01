@@ -36,7 +36,7 @@ struct Fixture
         // Questions are recorded and answered here, never shown (a dialog left on the desktop
         // would take later tests' keys).
         shell->deviceContext().confirm = [this](const juce::String& title, const juce::String&, const juce::String& yes,
-                                                std::function<void()> then) {
+                                                const std::function<void()>& then) {
             questions.add(title);
             if (yes.isNotEmpty() && answerYes && then)
                 then();

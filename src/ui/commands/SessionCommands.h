@@ -35,7 +35,7 @@ struct SelectionAccess
 /** The transport, file, edit, create and Session commands: every action the M2/M3 debug UI has,
     as a command (docs/05-m4-ui.md, 4a). The default shortcuts follow Live where Live has one, and
     leave the computer keyboard's letters alone (A-L row, Z X C V M). */
-void addSessionCommands(CommandRegistry& registry, SessionController& session, SelectionAccess selection,
-                        ShellActions shell);
+void addSessionCommands(CommandRegistry& registry, SessionController& session, const SelectionAccess& selection,
+                        const ShellActions& shell);
 
 } // namespace lattice::ui

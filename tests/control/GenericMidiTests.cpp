@@ -49,7 +49,6 @@ SurfaceDefinition included(const juce::String& name)
         if (d.name == name)
             return d;
     FAIL("no included definition " << name);
-    return {};
 }
 
 SurfaceDefinition parsed(const juce::String& json)

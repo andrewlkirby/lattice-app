@@ -435,6 +435,7 @@ void SessionView::dragClipsTo(const Hit& target, bool copy)
     if (copy)
     {
         std::vector<std::pair<juce::ValueTree, LiveSet::ClipMove>> sources;
+        sources.reserve(moves.size());
         for (const auto& m : moves)
             sources.emplace_back(set.clip(m.fromTrack, m.fromScene).createCopy(), m);
         for (const auto& [clip, m] : sources)

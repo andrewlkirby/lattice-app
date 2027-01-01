@@ -81,7 +81,7 @@ public:
     bool isUndoHistoryVisible() const noexcept { return showHistory; }
     void setUndoHistoryVisible(bool visible);
     /** The missing-files window for a set just opened (the default for files().onMissingFiles). */
-    void showMissingFiles(std::vector<setfiles::Reference> missing);
+    void showMissingFiles(const std::vector<setfiles::Reference>& missing);
 
     /** F6 and Shift+F6 (docs/05-m4-ui.md, 4h): the keys go to the next or previous area of the
         window, of those shown: the control bar, the browser, the Session grid, the mixer, the
@@ -225,7 +225,7 @@ public:
 private:
     /** The focus a dialog about to open should give back (restoreFocusLater). */
     juce::Component::SafePointer<juce::Component> focusToRestore() const;
-    void restoreFocusLater(juce::Component::SafePointer<juce::Component> before);
+    void restoreFocusLater(const juce::Component::SafePointer<juce::Component>& before);
 
     /** A panel that a later phase fills, saying which. */
     class Placeholder;

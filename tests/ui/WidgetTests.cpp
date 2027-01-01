@@ -446,7 +446,9 @@ TEST_CASE("Widgets: a knob's arc, filled as an outline, draws as the rounded str
                 if (std::abs(angle - from) < 0.001f)
                     continue;
                 const float a = std::min(from, angle), b = std::max(from, angle);
-                juce::Image stroked(juce::Image::ARGB, 100, 100, true), filled(juce::Image::ARGB, 100, 100, true);
+                // In software: Direct2D strokes a little differently from one graphics adapter to another.
+                juce::Image stroked(juce::Image::ARGB, 100, 100, true, juce::SoftwareImageType());
+                juce::Image filled(juce::Image::ARGB, 100, 100, true, juce::SoftwareImageType());
                 {
                     juce::Graphics g(stroked);
                     g.addTransform(juce::AffineTransform::scale(scale));
