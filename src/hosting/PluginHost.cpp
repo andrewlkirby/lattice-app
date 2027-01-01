@@ -7,6 +7,7 @@
 #include "hosting/PluginWindows.h"
 #include "hosting/clap/ClapInstance.h"
 #include "hosting/clap/ClapLibrary.h"
+#include "platform/CrashHandler.h"
 
 #include <utility>
 
@@ -270,7 +271,9 @@ void PluginHost::loadNext()
             juce::String error;
             std::unique_ptr<juce::AudioPluginInstance> instance;
             auto& engine = session.audioEngine();
+            const auto reportName = (found->name + " (" + found->pluginFormatName + "), loading").toStdString();
             withoutErrorBoxes([&] {
+                const platform::ScopedPluginCall running(reportName.c_str());
                 instance = formatManager.createPluginInstance(*found, engine.deviceSampleRate(), engine.deviceBlockSize(), error);
             });
             if (instance != nullptr)

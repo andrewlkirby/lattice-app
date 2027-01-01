@@ -12,6 +12,7 @@
 //   When LATTICE_TEST_MTS_LIBRARY names libMTS, it's an MTS-ESP client: a note takes its frequency
 //   from the master (its channel's table, if it has one) and a filtered note doesn't sound, as
 //   ODDSound's client code does it.
+//   CC 21 crashes it, in process().
 // - "Lattice Test Clap Arp": a note effect (no audio): every note comes out, and the same note an
 //   octave up.
 // - "Lattice Test Latency": an effect that delays its input by its Latency parameter, and reports
@@ -516,6 +517,16 @@ void pluginReset(const clap_plugin_t* p)
             v.on = false;
 }
 
+/** Writes to nowhere. */
+#if defined(__clang__)
+__attribute__((no_sanitize("undefined"))) // the crash itself is wanted, not a report of it
+#endif
+void crash()
+{
+    volatile int* nowhere = nullptr;
+    *nowhere = 1;
+}
+
 void handleNote(Plugin& s, const clap_event_header_t* h, const clap_output_events_t* out)
 {
     if (h->space_id != CLAP_CORE_EVENT_SPACE_ID)
@@ -550,6 +561,8 @@ void handleNote(Plugin& s, const clap_event_header_t* h, const clap_output_event
             s.setParam(10, s.levelToSend);
             s.sendLevel = true;
         }
+        else if (s.kind == Kind::synth && status == 0xb0 && e->data[1] == 21)
+            crash();
         else if (s.kind == Kind::synth && status == 0xc0)
         {
             s.patch = e->data[1];

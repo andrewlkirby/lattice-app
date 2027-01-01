@@ -1,6 +1,7 @@
 #include "hosting/PluginDevice.h"
 
 #include "hosting/clap/ClapInstance.h"
+#include "platform/CrashHandler.h"
 
 #include <cmath>
 #include <limits>
@@ -131,6 +132,7 @@ HostedPluginDevice::HostedPluginDevice(std::int64_t deviceId, const juce::String
       id(deviceId),
       instance(std::move(plugin)),
       words(std::move(text)),
+      reportName((instance->getName() + " (" + instance->getPluginDescription().pluginFormatName + ")").toStdString()),
       count(instance->getParameters().size())
 {
     JUCE_ASSERT_MESSAGE_THREAD
@@ -327,6 +329,7 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
             continue;
         sent[i].store(plain, std::memory_order_relaxed);
         const float normalised = toNormalised(p.spec(), plain);
+        const platform::ScopedPluginCall running(reportName.c_str());
         const rt::ScopedForeignCode foreign; // the format's own hand-over (JUCE's VST3 takes a lock)
         pluginParameters[i]->setValue(normalised);
     }
@@ -376,6 +379,7 @@ void HostedPluginDevice::process(DeviceBuffers& io, const DeviceTimeInfo& time) 
             juce::FloatVectorOperations::copy(buffer.getWritePointer(sideIn[k]), io.sidechain[k % 2], n);
 
     {
+        const platform::ScopedPluginCall running(reportName.c_str());
         const rt::ScopedForeignCode foreign;
         instance->processBlock(buffer, midi);
     }

@@ -5,3 +5,7 @@
 # not identical type.
 [function]
 src:*/LV2_SDK/*
+
+# JUCE's JSON reader lets an integer with too many digits wrap (the numbers' users check their range).
+[signed-integer-overflow]
+src:*/juce_core/json/*

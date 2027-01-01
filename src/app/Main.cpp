@@ -6,6 +6,7 @@
 #include "devices/dsp/Wavetable.h"
 #include "engine/AudioEngine.h"
 #include "engine/SessionController.h"
+#include "platform/CrashHandler.h"
 #include "platform/Platform.h"
 #include "tuning/TuningRegistry.h"
 #include "ui/prefs/AppSettings.h"
@@ -34,6 +35,7 @@ public:
         runSoak = SoakTest::parseCommandLine(commandLine, soakOptions);
 
         paths = platform::defaultPaths();
+        platform::installCrashHandler(paths.logs(), getApplicationVersion());
         juce::PropertiesFile::Options options;
         options.applicationName = getApplicationName();
         options.storageFormat = juce::PropertiesFile::storeAsXML;

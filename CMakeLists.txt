@@ -302,6 +302,7 @@ add_library(lattice_core STATIC
     src/library/PresetPreviews.cpp
     src/library/Sqlite.cpp
     src/library/WaveformPeaks.cpp
+    src/platform/CrashHandler.cpp
     src/platform/PathsCommon.cpp
     src/tuning/TrackTuning.cpp
     src/tuning/Tet12.cpp
@@ -316,7 +317,7 @@ add_library(lattice_core STATIC
     src/tuning/parsers/TunParser.cpp)
 if(WIN32)
     target_sources(lattice_core PRIVATE src/platform/windows/PlatformWindows.cpp src/platform/windows/FileWatcherWindows.cpp)
-    target_link_libraries(lattice_core PRIVATE avrt) # MMCSS for the audio worker threads
+    target_link_libraries(lattice_core PRIVATE avrt dbghelp) # MMCSS for the audio worker threads; crash dumps
 elseif(APPLE)
     target_sources(lattice_core PRIVATE src/platform/macos/PlatformMacOS.cpp src/platform/macos/FileWatcherMacOS.cpp)
 else()

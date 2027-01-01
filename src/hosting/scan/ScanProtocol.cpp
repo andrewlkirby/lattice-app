@@ -131,7 +131,7 @@ std::optional<Line> parseLine(const juce::String& text)
         line.type = Line::Type::done;
         return line;
     }
-    if (parts.size() < 2 || !parts[1].containsOnly("0123456789"))
+    if (parts.size() < 2 || parts[1].isEmpty() || parts[1].length() > 9 || !parts[1].containsOnly("0123456789"))
         return std::nullopt;
     line.job = parts[1].getIntValue();
     const auto rest = parts.size() > 2 ? unescape(parts[2]) : juce::String();

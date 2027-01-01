@@ -51,12 +51,12 @@ bool has(const juce::var& object, const juce::String& key)
 
 int integer(const juce::var& v, const juce::String& path, int low, int high)
 {
-    if (!(v.isInt() || v.isInt64() || (v.isDouble() && std::floor(static_cast<double>(v)) == static_cast<double>(v))))
+    const double n = v.isInt() || v.isInt64() || v.isDouble() ? static_cast<double>(v) : 0.5;
+    if (std::floor(n) != n)
         fail(path, "a whole number is needed");
-    const int i = static_cast<int>(v);
-    if (i < low || i > high)
-        fail(path, juce::String(i) + " is outside " + juce::String(low) + " to " + juce::String(high));
-    return i;
+    if (!(n >= low && n <= high)) // as a double: too big for an int, it would wrap into the range
+        fail(path, v.toString() + " is outside " + juce::String(low) + " to " + juce::String(high));
+    return static_cast<int>(n);
 }
 
 juce::String text(const juce::var& v, const juce::String& path)

@@ -82,7 +82,8 @@ add_executable(lattice_tests
     ui/WidgetTests.cpp
     ui/AccessibilityTests.cpp
     ui/SnapshotTests.cpp
-    fuzz/ParserFuzzTests.cpp)
+    fuzz/ParserFuzzTests.cpp
+    hosting/CrashReportTests.cpp)
 target_include_directories(lattice_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(lattice_tests PRIVATE lattice_core lattice_ui lattice_app Catch2::Catch2)
 if(NOT LATTICE_TSAN AND NOT LATTICE_ASAN) # their runtimes define operator new/delete themselves
@@ -166,6 +167,11 @@ lattice_test_plugin(crash_clap CLAP "Lattice Crash Clap" fixtures/plugins/Broken
 lattice_test_plugin(hang_clap CLAP "Lattice Hang Clap" fixtures/plugins/BrokenPlugin.cpp LATTICE_BROKEN_CLAP LATTICE_BROKEN_HANG)
 lattice_test_plugin(crash_vst3 VST3 "Lattice Crash VST3" fixtures/plugins/BrokenPlugin.cpp LATTICE_BROKEN_VST3 LATTICE_BROKEN_CRASH)
 lattice_test_plugin(hang_vst3 VST3 "Lattice Hang VST3" fixtures/plugins/BrokenPlugin.cpp LATTICE_BROKEN_VST3 LATTICE_BROKEN_HANG)
+if(LATTICE_ASAN) # their crash and their hang are what's tested, not a sanitizer's report of them
+    foreach(_lattice_broken crash_clap hang_clap crash_vst3 hang_vst3)
+        target_compile_options(${_lattice_broken} PRIVATE -fno-sanitize=address,undefined)
+    endforeach()
+endif()
 
 # A real plugin, built with JUCE: a VST3 everywhere, and an LV2 on Linux.
 set(_lattice_test_plugin_formats VST3)

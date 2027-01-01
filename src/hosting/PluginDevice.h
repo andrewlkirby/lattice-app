@@ -8,6 +8,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace lattice::hosting
@@ -157,6 +158,7 @@ private:
     const std::int64_t id;
     std::unique_ptr<juce::AudioPluginInstance> instance;
     std::shared_ptr<PluginText> words;
+    const std::string reportName; // what a crash report calls it: "Surge XT (CLAP)"
     std::vector<juce::AudioProcessorParameter*> pluginParameters;
     const int count;
 
