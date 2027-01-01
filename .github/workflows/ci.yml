@@ -6,9 +6,14 @@ on:
   schedule:
     - cron: "0 3 * * *" # nightly: heavy tags
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: "Run what the nightly run does (heavy tags, callgrind), on the branch it would pick"
+        type: boolean
+        default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ (github.event_name == 'schedule' || inputs.nightly) && '-nightly' || '' }}
   cancel-in-progress: true
 
 env:
@@ -16,7 +21,36 @@ env:
   LATTICE_WARNINGS_AS_ERRORS: "ON"
 
 jobs:
+  # What to test. GitHub starts scheduled runs on main only, and main stands still while a milestone is
+  # on its branch: so a nightly run tests the milestone branch (m6-...) committed to last, or main when
+  # every one of them is merged.
+  where:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      nightly: ${{ steps.pick.outputs.nightly }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'schedule' || inputs.nightly
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly }}
+        run: |
+          sha=$GITHUB_SHA
+          if [[ $NIGHTLY == true ]]; then
+            branch=$(git for-each-ref --sort=-committerdate --no-merged=origin/main --count=1 \
+                       --format='%(refname)' 'refs/remotes/origin/m[0-9]*')
+            branch=${branch:-refs/remotes/origin/main}
+            sha=$(git rev-parse "$branch")
+            echo "Nightly run on ${branch#refs/remotes/origin/} ($sha)" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "nightly=$NIGHTLY" >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: where
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -24,6 +58,8 @@ jobs:
         config: [debug, release]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.where.outputs.sha }}
       - uses: actions/cache@v4
         with:
           path: .cpm-cache
@@ -33,25 +69,28 @@ jobs:
       - name: Build
         run: cmake --build --preset windows-${{ matrix.config }}
       - name: Test
-        if: github.event_name != 'schedule'
+        if: needs.where.outputs.nightly != 'true'
         run: ctest --preset windows-${{ matrix.config }}
       - name: Test (all tags, nightly)
-        if: github.event_name == 'schedule'
+        if: needs.where.outputs.nightly == 'true'
         run: ctest --test-dir build/windows-${{ matrix.config }} -C ${{ matrix.config == 'debug' && 'Debug' || 'Release' }} --output-on-failure -LE "${{ matrix.config == 'debug' && 'bench|hardware|timing|heavy' || 'bench|hardware|timing' }}"
 
   linux:
+    needs: where
     # Built inside the same Docker image as scripts/linux-test.sh, so CI and local runs match.
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        mode: ["", "--debug", "--rtsan", "--tsan", "--tidy"]
+        mode: ["", "--debug", "--rtsan", "--tsan", "--asan", "--tidy"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.where.outputs.sha }}
       - uses: actions/cache@v4
         with:
           path: ~/lattice-cache
-          key: linux-cache-${{ matrix.mode }}-${{ github.sha }}
+          key: linux-cache-${{ matrix.mode }}-${{ needs.where.outputs.sha }}
           restore-keys: linux-cache-${{ matrix.mode }}-
       - name: Build image
         run: docker build -t lattice-linux:latest -f docker/linux.Dockerfile docker
@@ -62,14 +101,17 @@ jobs:
             -v "$PWD:/src" -v "$HOME/lattice-cache:/cache" \
             lattice-linux:latest \
             bash /src/scripts/linux-test.sh --inside ${{ matrix.mode }} \
-            ${{ github.event_name == 'schedule' && '--nightly' || '' }} \
-            ${{ github.event_name == 'schedule' && matrix.mode == '' && '--callgrind' || '' }}
+            ${{ needs.where.outputs.nightly == 'true' && '--nightly' || '' }} \
+            ${{ needs.where.outputs.nightly == 'true' && matrix.mode == '' && '--callgrind' || '' }}
 
   macos:
+    needs: where
     # Tier 3: build plus fast tests.
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.where.outputs.sha }}
       - uses: actions/cache@v4
         with:
           path: .cpm-cache
