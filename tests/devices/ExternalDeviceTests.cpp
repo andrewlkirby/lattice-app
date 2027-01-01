@@ -128,8 +128,7 @@ struct Loop
         for (const auto& d : session.processorForTrack(track)->chain()->devices)
             if (auto* found = dynamic_cast<Device*>(d.get()))
                 return *found;
-        FAIL("no such device");
-        throw std::logic_error("unreachable");
+        throw std::logic_error("no such device"); // fails the test
     }
 
     const int hardwareDelay;
