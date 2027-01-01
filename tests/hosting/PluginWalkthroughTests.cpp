@@ -6,6 +6,7 @@
 // It adds the crashing test plugins, so the blocked list has something in it.
 
 #include "hosting/clap/ClapEditor.h"
+#include "support/MessagePump.h"
 #include "support/Snapshots.h"
 #include "support/TestDevices.h"
 #include "ui/prefs/AppSettings.h"
@@ -18,11 +19,6 @@
 using namespace lattice;
 using namespace lattice::test;
 
-namespace juce::detail
-{
-bool dispatchNextMessageOnSystemQueue(bool returnIfNoPendingMessages); // juce_events' own message pump
-}
-
 namespace
 {
 /** Runs the message loop for a while, as the app's would (a window's messages, async calls). */
@@ -30,7 +26,7 @@ void pumpFor(double seconds)
 {
     const auto until = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
     while (juce::Time::getMillisecondCounterHiRes() < until)
-        if (!juce::detail::dispatchNextMessageOnSystemQueue(true))
+        if (!lattice::test::pumpMessage())
             juce::Thread::sleep(2);
 }
 

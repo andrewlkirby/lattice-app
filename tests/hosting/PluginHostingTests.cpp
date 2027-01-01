@@ -12,6 +12,7 @@
 #include "hosting/clap/ClapFormat.h"
 #include "hosting/clap/ClapInstance.h"
 #include "support/MtsEspSupport.h"
+#include "support/MessagePump.h"
 #include "support/OfflineRenderer.h"
 #include "support/Spectrum.h"
 #include "support/TestDevices.h"
@@ -27,11 +28,6 @@ using namespace lattice;
 using namespace lattice::hosting;
 using namespace lattice::test;
 
-namespace juce::detail
-{
-bool dispatchNextMessageOnSystemQueue(bool returnIfNoPendingMessages); // juce_events' own message pump
-}
-
 namespace
 {
 const juce::File testClap{LATTICE_TEST_CLAP};
@@ -43,7 +39,7 @@ bool pumpUntil(const std::function<bool()>& done, double seconds)
 {
     const auto until = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
     while (!done() && juce::Time::getMillisecondCounterHiRes() < until)
-        if (!juce::detail::dispatchNextMessageOnSystemQueue(true))
+        if (!lattice::test::pumpMessage())
             juce::Thread::sleep(2);
     return done();
 }

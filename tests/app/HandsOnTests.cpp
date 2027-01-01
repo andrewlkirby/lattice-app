@@ -11,6 +11,7 @@
 #include "devices/effects/Reverb.h"
 #include "devices/racks/Rack.h"
 #include "devices/racks/RackEditing.h"
+#include "support/MessagePump.h"
 #include "support/OfflineRenderer.h"
 #include "support/TestDevices.h"
 #include "ui/prefs/AppSettings.h"
@@ -419,11 +420,6 @@ TEST_CASE("Hands-on 4d, A4: with the focus on the window itself, Ctrl+Z still un
 }
 
 #if JUCE_WINDOWS
-namespace juce::detail
-{
-bool dispatchNextMessageOnSystemQueue(bool returnIfNoPendingMessages); // juce_events' own message pump
-}
-
 TEST_CASE("Hands-on 4e, 5.7: with the keys in the browser, letters play the computer keyboard", "[app][handson][focus]")
 {
     // Through the window's peer, as Windows sends keys: to the focused component, then up. A dialog
@@ -436,7 +432,7 @@ TEST_CASE("Hands-on 4e, 5.7: with the keys in the browser, letters play the comp
     auto* peer = app.window->getPeer();
     REQUIRE(peer != nullptr);
     const auto pump = [] {
-        for (int i = 0; i < 1000 && juce::detail::dispatchNextMessageOnSystemQueue(true); ++i)
+        for (int i = 0; i < 1000 && lattice::test::pumpMessage(); ++i)
         {
         }
     };

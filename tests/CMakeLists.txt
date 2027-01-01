@@ -8,6 +8,7 @@ include(Catch)
 
 add_executable(lattice_tests
     test_main.cpp
+    support/MessagePump.cpp
     app/HandsOnTests.cpp
     control/ComputerKeyboardTests.cpp
     control/DeviceMixTests.cpp

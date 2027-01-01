@@ -1,6 +1,7 @@
 // The engine state feed (docs/05-m4-ui.md, "Rules", 1 and 3): one read of the engine per display
 // tick, and each listener told only about what changed among the things it asked for.
 
+#include "support/MessagePump.h"
 #include "support/OfflineRenderer.h"
 #include "support/TestDevices.h"
 #include "ui/feed/EngineStateFeed.h"
@@ -229,11 +230,6 @@ TEST_CASE("Feed: ticks faster than any display (the display asleep) read the eng
 }
 
 #if JUCE_WINDOWS
-namespace juce::detail
-{
-bool dispatchNextMessageOnSystemQueue(bool returnIfNoPendingMessages); // juce_events' own message pump
-}
-
 namespace
 {
 /** Runs the message loop until `done` or `seconds` have passed; returns `done()`. */
@@ -241,7 +237,7 @@ bool pumpUntil(const std::function<bool()>& done, double seconds)
 {
     const auto until = juce::Time::getMillisecondCounterHiRes() + seconds * 1000.0;
     while (!done() && juce::Time::getMillisecondCounterHiRes() < until)
-        if (!juce::detail::dispatchNextMessageOnSystemQueue(true))
+        if (!lattice::test::pumpMessage())
             juce::Thread::sleep(2);
     return done();
 }

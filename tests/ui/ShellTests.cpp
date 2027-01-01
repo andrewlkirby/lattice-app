@@ -2,6 +2,7 @@
 // commands, the info view describing what's under the pointer, the control bar following the
 // engine, theme changes, and the status bar.
 
+#include "support/MessagePump.h"
 #include "support/OfflineRenderer.h"
 #include "support/TestDevices.h"
 #include "ui/shell/MainShell.h"
@@ -385,17 +386,12 @@ TEST_CASE("Shell: a click on a control leaves the keys with the view; a click in
 }
 
 #if JUCE_WINDOWS
-namespace juce::detail
-{
-bool dispatchNextMessageOnSystemQueue(bool returnIfNoPendingMessages); // juce_events' own message pump
-}
-
 namespace
 {
 /** Delivers the messages waiting (an alert opens and calls back through them). */
 void pumpMessages()
 {
-    for (int i = 0; i < 1000 && juce::detail::dispatchNextMessageOnSystemQueue(true); ++i)
+    for (int i = 0; i < 1000 && lattice::test::pumpMessage(); ++i)
     {
     }
 }
