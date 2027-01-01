@@ -179,6 +179,7 @@ std::vector<FindIndex::Result> FindIndex::search(const juce::String& text, int s
                 controls.push_back({"MIDI From", "midiInput"});
                 controls.push_back({"MIDI Channel", "midiChannel"});
                 controls.push_back({"Monitor", "monitoring"});
+                controls.push_back({"MIDI To", "midiOutput"});
             }
             if (isTrack)
                 for (int r = 0; r < set.numReturns(); ++r)

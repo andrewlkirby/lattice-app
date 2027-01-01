@@ -39,7 +39,7 @@ public:
     int latencyReserve() const noexcept override;
 
 protected:
-    ExternalDevice(const juce::String& type, const juce::String& displayName, DeviceKind deviceKind, std::vector<ParameterSpec> specs,
+    ExternalDevice(const juce::String& type, const juce::String& displayName, DeviceKind what, std::vector<ParameterSpec> specs,
                    int latencyParameter, const InterfaceTiming* interfaceTiming);
 
     /** The interface's part of the latency. */

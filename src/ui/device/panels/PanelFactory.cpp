@@ -26,6 +26,8 @@ Factory factoryFor(const juce::String& typeId)
         {"lattice.limiter", &limiter},
         {"lattice.arpeggiator", &arpeggiator},
         {"lattice.chord", &chord},
+        {"lattice.externalInstrument", &external},
+        {"lattice.externalEffect", &external},
         {pluginTypes::instrument, &plugin},
         {pluginTypes::audioEffect, &plugin},
         {pluginTypes::midiEffect, &plugin},

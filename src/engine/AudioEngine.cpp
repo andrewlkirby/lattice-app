@@ -367,6 +367,21 @@ void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples,
         latency.record((reference - liveArrivals[static_cast<std::size_t>(i)] + livePlaced[static_cast<std::size_t>(i)] / sampleRate) * 1000.0);
 }
 
+std::vector<AudioEngine::InterfaceChannel> AudioEngine::interfaceChannels(bool inputs) const
+{
+    std::vector<InterfaceChannel> out;
+    if (isOpening())
+        return out;
+    if (auto* device = deviceManager.getCurrentAudioDevice())
+    {
+        const auto names = inputs ? device->getInputChannelNames() : device->getOutputChannelNames();
+        const auto open = inputs ? device->getActiveInputChannels() : device->getActiveOutputChannels();
+        for (int i = 0; i < names.size(); ++i)
+            out.push_back({names[i], open[i]});
+    }
+    return out;
+}
+
 void AudioEngine::mixExternalSends(float* const* outputs, int numOutputs, int offset, int numSamples) noexcept
 {
     for (const auto* s = externalSends.exchange(nullptr, std::memory_order_acquire); s != nullptr; s = s->next)

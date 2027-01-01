@@ -69,6 +69,7 @@ add_executable(lattice_tests
     ui/ClipViewTests.cpp
     ui/DeviceViewTests.cpp
     ui/CommandTests.cpp
+    ui/ExternalUiTests.cpp
     ui/FeedTests.cpp
     ui/SessionViewTests.cpp
     ui/ShellTests.cpp

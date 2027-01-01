@@ -99,7 +99,7 @@ MixerStrip::MixerStrip(SessionController& s, Kind k, int i, TuningRegistry* tuni
             [node, inputIds] { return static_cast<double>(juce::jmax(0, inputIds.indexOf(node[ids::midiInput].toString()))); },
             [&set, i, inputIds](double v) { set.setTrackMidiInput(i, inputIds[juce::jlimit(0, inputIds.size() - 1, juce::roundToInt(v))]); },
             undo, node, [node](const juce::ValueTree& tree, const juce::Identifier& p) { return tree == node && p == ids::midiInput; }));
-        juce::StringArray channels{"All Channels"};
+        juce::StringArray channels{"All Ch."};
         for (int ch = 1; ch <= 16; ++ch)
             channels.add("Ch. " + juce::String(ch));
         channel = std::make_unique<NumberBox>(ValueBinding::property(ParameterSpec::choice("midiChannel", "MIDI Channel", channels, 0).inGroup("I/O"),
@@ -117,10 +117,14 @@ MixerStrip::MixerStrip(SessionController& s, Kind k, int i, TuningRegistry* tuni
                 [node](const juce::ValueTree& tree, const juce::Identifier& p) { return tree == node && p == ids::monitoring; });
             monitor[static_cast<std::size_t>(m)] = std::make_unique<Toggle>(std::move(binding), Toggle::Role::accent, captions[m]);
         }
+        input->setTooltip("The MIDI input the track listens to: " + input->binding().text());
         addAndMakeVisible(*input);
         addAndMakeVisible(*channel);
         for (auto& b : monitor)
             addAndMakeVisible(*b);
+        hardware = std::make_unique<HardwareControls>(session, session.audioEngine(), HardwareRouteNode::ofTrack(session, i),
+                                                      HardwareControls::Layout::oneRow);
+        addAndMakeVisible(*hardware);
         if (tunings != nullptr)
         {
             tuning = std::make_unique<TrackTuningControls>(session, *tunings, i, TrackTuningControls::Layout::stacked);
@@ -203,7 +207,8 @@ void MixerStrip::setShowsIO(bool show)
     showIO = show;
     for (juce::Component* c : {static_cast<juce::Component*>(input.get()), static_cast<juce::Component*>(channel.get()),
                                static_cast<juce::Component*>(monitor[0].get()), static_cast<juce::Component*>(monitor[1].get()),
-                               static_cast<juce::Component*>(monitor[2].get()), static_cast<juce::Component*>(tuning.get())})
+                               static_cast<juce::Component*>(monitor[2].get()), static_cast<juce::Component*>(tuning.get()),
+                               static_cast<juce::Component*>(hardware.get())})
         if (c != nullptr)
             c->setVisible(show);
     resized();
@@ -230,7 +235,7 @@ int MixerStrip::heightFor(const juce::Component& themed, int numReturns, bool wi
 {
     const auto& t = themeOf(themed);
     const float knob = t.controlHeight * 1.6f + 2.0f * (t.fontSmall + 4.0f) + t.spacing;
-    // MIDI from, channel, monitoring; then the tuning settings (with a gap between).
+    // MIDI from and its channel, monitoring, MIDI to; then the tuning settings (with a gap between).
     const auto rows = static_cast<float>(ioRows);
     const float ioHeight = withIO ? rows * (t.controlHeight + t.spacing) + t.spacing * 3.0f : 0.0f;
     const float sendsHeight = ioHeight + (withSends ? static_cast<float>(numReturns) * (knob * 0.75f) : 0.0f);
@@ -258,14 +263,16 @@ void MixerStrip::resized()
     {
         if (input != nullptr)
         {
-            input->setBounds(area.removeFromTop(h));
-            area.removeFromTop(gap);
-            channel->setBounds(area.removeFromTop(h));
+            auto from = area.removeFromTop(h);
+            input->setBounds(from.removeFromLeft(from.getWidth() * 11 / 20).withTrimmedRight(1));
+            channel->setBounds(from.withTrimmedLeft(1));
             area.removeFromTop(gap);
             auto row = area.removeFromTop(h);
             const int third = row.getWidth() / 3;
             for (auto& b : monitor)
                 b->setBounds(row.removeFromLeft(third).reduced(1, 0));
+            area.removeFromTop(gap);
+            hardware->setBounds(area.removeFromTop(h));
             area.removeFromTop(gap * 3);
             const int tuningHeight = TrackTuningControls::stackedRows * (h + gap) - gap;
             if (tuning != nullptr)

@@ -30,6 +30,7 @@ std::unique_ptr<DeviceBody> autoFilter(DeviceContext&, const juce::ValueTree&);
 std::unique_ptr<DeviceBody> saturator(DeviceContext&, const juce::ValueTree&);
 std::unique_ptr<DeviceBody> chorus(DeviceContext&, const juce::ValueTree&);
 std::unique_ptr<DeviceBody> utility(DeviceContext&, const juce::ValueTree&);
+std::unique_ptr<DeviceBody> external(DeviceContext&, const juce::ValueTree&);
 std::unique_ptr<DeviceBody> limiter(DeviceContext&, const juce::ValueTree&);
 std::unique_ptr<DeviceBody> arpeggiator(DeviceContext&, const juce::ValueTree&);
 std::unique_ptr<DeviceBody> chord(DeviceContext&, const juce::ValueTree&);

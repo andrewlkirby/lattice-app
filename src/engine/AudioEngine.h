@@ -97,6 +97,13 @@ public:
     };
     /** While no audio runs: set when a device starts (tests say what they pretend to have). */
     void setInterface(const InterfaceLayout& layout);
+    /** The audio interface's channels by number, and which are open (none while it's opening). */
+    struct InterfaceChannel
+    {
+        juce::String name;
+        bool open = false;
+    };
+    std::vector<InterfaceChannel> interfaceChannels(bool inputs) const;
     const InterfaceTiming& interfaceTiming() const noexcept { return timing; }
 
     AudioCallbackStats& callbackStats() noexcept { return stats; }

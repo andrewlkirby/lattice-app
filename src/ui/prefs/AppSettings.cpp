@@ -141,4 +141,24 @@ void savePluginSettings(juce::PropertiesFile& settings, const hosting::PluginSet
     settings.setValue(pluginGroupingKey, static_cast<int>(p.grouping));
 }
 
+void applyMidiOutputOffsets(const juce::PropertiesFile& settings, AudioEngine& engine)
+{
+    for (const auto& line : juce::StringArray::fromLines(settings.getValue(midiOutputOffsetsKey)))
+        if (const auto name = line.fromFirstOccurrenceOf(" ", false, false); name.isNotEmpty())
+            engine.midiOutputs().setOffsetMs(name, line.upToFirstOccurrenceOf(" ", false, false).getDoubleValue());
+}
+
+void setMidiOutputOffset(juce::PropertiesFile& settings, AudioEngine& engine, const juce::String& name, double ms)
+{
+    engine.midiOutputs().setOffsetMs(name, ms);
+    auto lines = juce::StringArray::fromLines(settings.getValue(midiOutputOffsetsKey));
+    lines.removeEmptyStrings();
+    for (int i = lines.size(); --i >= 0;)
+        if (lines[i].fromFirstOccurrenceOf(" ", false, false) == name)
+            lines.remove(i);
+    if (const double set = engine.midiOutputs().offsetMs(name); set != 0.0)
+        lines.add(juce::String(set, 2) + " " + name);
+    settings.setValue(midiOutputOffsetsKey, lines.joinIntoString("\n"));
+}
+
 } // namespace lattice::ui::prefs

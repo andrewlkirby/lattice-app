@@ -375,7 +375,7 @@ TEST_CASE("Shell: a click on a control leaves the keys with the view; a click in
             if (auto* bound = dynamic_cast<BoundControl*>(child))
             {
                 ++controls;
-                CHECK(bound->getWantsKeyboardFocus()); // Tab still reaches it
+                CHECK(bound->getWantsKeyboardFocus() == bound->isEnabled()); // Tab still reaches it
                 CHECK(!bound->getMouseClickGrabsKeyboardFocus());
             }
             visit(*child);

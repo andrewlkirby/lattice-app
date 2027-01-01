@@ -40,9 +40,9 @@ std::vector<ParameterSpec> effectSpecs()
 
 // --- ExternalDevice ---------------------------------------------------------------------------------------
 
-ExternalDevice::ExternalDevice(const juce::String& type, const juce::String& displayName, DeviceKind deviceKind,
+ExternalDevice::ExternalDevice(const juce::String& type, const juce::String& displayName, DeviceKind what,
                                std::vector<ParameterSpec> specs, int latencyParameter, const InterfaceTiming* interfaceTiming)
-    : StudioDevice(type, displayName, deviceKind, std::move(specs)), latencyIndex(latencyParameter), timing(interfaceTiming)
+    : StudioDevice(type, displayName, what, std::move(specs)), latencyIndex(latencyParameter), timing(interfaceTiming)
 {
 }
 

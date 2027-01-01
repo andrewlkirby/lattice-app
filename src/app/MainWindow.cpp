@@ -20,6 +20,7 @@ MainComponent::MainComponent(AudioEngine& e, juce::PropertiesFile& settingsFile,
 
     mainShell = std::make_unique<ui::MainShell>(session, engine, settings, tunings, ui::ShellActions{});
     engine.midiOutputs().setBackend(MidiOutBackend::system()); // before the surfaces, which take theirs
+    ui::prefs::applyMidiOutputOffsets(settings, engine);
     mainShell->startControlSurfaces(ui::MidiPorts::system(engine));
     mainShell->setComputerKeyboard(&keyboard); // its control bar shows the range (and keeps onStateChanged)
     mainShell->tuningMaster().setEnabled(settings.getBoolValue(ui::prefs::mtsEspMasterKey, true));

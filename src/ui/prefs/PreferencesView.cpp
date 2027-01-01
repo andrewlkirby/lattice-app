@@ -172,14 +172,17 @@ private:
         rows.clear();
         if (!context.engine.isOpening() && selector == nullptr)
         {
-            // Inputs (none: Lattice has no audio tracks yet) and stereo outputs; MIDI is its own tab.
-            selector = std::make_unique<juce::AudioDeviceSelectorComponent>(context.engine.getDeviceManager(), 0, 0, 1, 2, false, false, true, false);
+            // Every channel the interface has: the first two outputs open play the master, and the
+            // external devices use the others and the inputs (none are open until ticked). MIDI is
+            // its own tab.
+            constexpr int all = 1024;
+            selector = std::make_unique<juce::AudioDeviceSelectorComponent>(context.engine.getDeviceManager(), 0, all, 1, all, false, false, true, false);
             selector->setTitle("Audio device");
         }
         if (selector != nullptr)
         {
             addAndMakeVisible(*selector);
-            rows.push_back({"", selector.get(), 0.0f, juce::roundToInt(themeOf(*this).controlHeight * 7.0f), false, 0});
+            rows.push_back({"", selector.get(), 0.0f, juce::roundToInt(themeOf(*this).controlHeight * 14.0f), false, 0});
         }
         else
             note("The audio device is opening...", 1);
@@ -243,15 +246,17 @@ private:
 
 // --- MIDI ----------------------------------------------------------------------------------------
 
-class MidiPage final : public Page
+class MidiPage final : public Page, private MidiOutputs::Listener
 {
 public:
     explicit MidiPage(Context& c) : Page("MIDI"), context(c)
     {
         list.setTitle("MIDI inputs");
         connection = juce::MidiDeviceListConnection::make([this] { rebuild(); });
+        context.engine.midiOutputs().addListener(this);
         rebuild();
     }
+    ~MidiPage() override { context.engine.midiOutputs().removeListener(this); }
 
     /** The switches, by input (for tests). */
     juce::ToggleButton* trackSwitch(const juce::String& identifier)
@@ -306,6 +311,36 @@ private:
         }
     };
 
+    /** One output: its name and offset. */
+    struct OutputRow : juce::Component
+    {
+        juce::String name;
+        bool reserved = false;
+        juce::Slider offset{juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight};
+        OutputRow()
+        {
+            offset.setRange(-MidiOutputs::maxOffsetMs, MidiOutputs::maxOffsetMs, 0.1);
+            offset.setTextValueSuffix(" ms");
+            offset.setDoubleClickReturnValue(true, 0.0);
+            offset.setTooltip("Sends everything on this output later (or earlier), for a synth or interface that's early (or late).");
+        }
+        void paint(juce::Graphics& g) override
+        {
+            const auto& t = themeOf(*this);
+            g.setColour(t.text);
+            g.setFont(t.font(t.fontNormal));
+            g.drawText(name, getLocalBounds().withRight(getWidth() / 2), juce::Justification::centredLeft, true);
+            if (reserved)
+            {
+                g.setColour(t.textDim);
+                g.drawText("used by a control surface", getLocalBounds().withLeft(getWidth() / 2), juce::Justification::centredLeft, true);
+            }
+        }
+        void resized() override { offset.setBounds(getLocalBounds().withLeft(getWidth() / 2)); }
+    };
+
+    void midiOutputsChanged() override { layOut(); }
+
     void rebuild()
     {
         devices = juce::MidiInput::getAvailableDevices();
@@ -355,6 +390,25 @@ private:
             list.addAndMakeVisible(*r);
             inputRows.push_back(std::move(r));
         }
+        outputRows.clear();
+        for (const auto& info : context.engine.midiOutputs().available())
+        {
+            auto r = std::make_unique<OutputRow>();
+            r->name = info.name;
+            r->reserved = info.reserved;
+            r->offset.setTitle(info.name + " offset");
+            r->offset.setValue(context.engine.midiOutputs().offsetMs(info.name), juce::dontSendNotification);
+            r->offset.onValueChange = [this, row = r.get()] {
+                prefs::setMidiOutputOffset(context.settings, context.engine, row->name, row->offset.getValue());
+            };
+            r->addChildComponent(r->offset);
+            r->offset.setVisible(!info.reserved);
+            list.addAndMakeVisible(*r);
+            outputRows.push_back(std::move(r));
+        }
+        outputsHeading.setText(outputRows.empty() ? "No MIDI outputs are connected." : "MIDI outputs, and how much later to send to each", juce::dontSendNotification);
+        list.addAndMakeVisible(outputsHeading);
+
         rows.clear();
         if (devices.isEmpty())
             note("No MIDI inputs are connected. The computer keyboard and the on-screen keys still play the armed track.", 2);
@@ -370,12 +424,18 @@ private:
         const int h = juce::roundToInt(themeOf(*this).controlHeight * 1.2f);
         for (int i = 0; i < static_cast<int>(inputRows.size()); ++i)
             inputRows[static_cast<std::size_t>(i)]->setBounds(0, i * h, list.getWidth(), h);
+        int y = static_cast<int>(inputRows.size()) * h + h / 2;
+        outputsHeading.setBounds(0, y, list.getWidth(), h);
+        for (auto& r : outputRows)
+            r->setBounds(0, y += h, list.getWidth(), h);
     }
 
     Context& context;
     juce::Array<juce::MidiDeviceInfo> devices;
     juce::Component list;
     std::vector<std::unique_ptr<InputRow>> inputRows;
+    std::vector<std::unique_ptr<OutputRow>> outputRows;
+    juce::Label outputsHeading;
     juce::MidiDeviceListConnection connection;
 };
 

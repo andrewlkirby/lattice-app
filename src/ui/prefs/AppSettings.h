@@ -26,6 +26,7 @@ constexpr auto defaultHighNotesKey = "newTrack.highNotes";  // new tracks' high-
 constexpr auto shortcutsKey = "shortcuts";                  // CommandRegistry::shortcutsToXml
 constexpr auto remoteInputsKey = "midi.remoteInputs";       // inputs MIDI Map listens to, one per line
 constexpr auto nonTrackInputsKey = "midi.notTrack";         // inputs open only for Remote (Track off)
+constexpr auto midiOutputOffsetsKey = "midi.outputOffsets"; // one per line: ms, a space, the output's name
 constexpr auto noteKeysKey = "keyboard.noteKeys";           // the computer keyboard's 17 note keys
 constexpr auto pageKeyPrefix = "keyboard.page.";            // + a tuning ID: its range step
 constexpr auto userThemeKey = "theme.userFile";             // a JSON theme chosen from the Themes folder
@@ -93,6 +94,9 @@ void savePluginSettings(juce::PropertiesFile& settings, const hosting::PluginSet
 /** The MIDI inputs (by identifier) MIDI Map and Key Map listen to. */
 juce::StringArray remoteInputs(const juce::PropertiesFile& settings);
 void setRemoteInput(juce::PropertiesFile& settings, const juce::String& identifier, bool on);
+/** Each MIDI output's offset (MidiOutputs::setOffsetMs): applying those saved, and changing one. */
+void applyMidiOutputOffsets(const juce::PropertiesFile& settings, AudioEngine& engine);
+void setMidiOutputOffset(juce::PropertiesFile& settings, AudioEngine& engine, const juce::String& name, double ms);
 /** Inputs open for Remote only: their notes don't reach the tracks. */
 juce::StringArray nonTrackInputs(const juce::PropertiesFile& settings);
 void setNonTrackInput(juce::PropertiesFile& settings, const juce::String& identifier, bool on);

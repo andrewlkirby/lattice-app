@@ -743,7 +743,8 @@ void MainShell::revealMixerControl(const juce::ValueTree& owner, const juce::Str
         session_->setMixerVisible(true);
         settings.setValue(mixerKey, true);
     }
-    const juce::StringArray ioProperties{"tuningId", "highNotePolicy", "bendMode", "bendRange", "midiInput", "midiChannel", "monitoring"};
+    const juce::StringArray ioProperties{"tuningId", "highNotePolicy", "bendMode", "bendRange", "midiInput", "midiChannel", "monitoring",
+                                         "midiOutput"};
     if (ioProperties.contains(property) && !session_->isIOVisible())
     {
         session_->setIOVisible(true);

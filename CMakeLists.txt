@@ -415,6 +415,7 @@ add_library(lattice_ui STATIC
     src/ui/device/ParameterControls.cpp
     src/ui/device/RackMath.cpp
     src/ui/device/panels/EffectPanels.cpp
+    src/ui/device/panels/ExternalPanels.cpp
     src/ui/device/panels/MidiPanels.cpp
     src/ui/device/panels/PanelFactory.cpp
     src/ui/device/panels/PluginPanel.cpp
@@ -425,6 +426,7 @@ add_library(lattice_ui STATIC
     src/ui/device/panels/SynthPanel.cpp
     src/ui/feed/EngineStateFeed.cpp
     src/ui/session/KeyboardFollow.cpp
+    src/ui/external/HardwareControls.cpp
     src/ui/session/MixerStrip.cpp
     src/ui/session/SessionLayout.cpp
     src/ui/session/SessionView.cpp

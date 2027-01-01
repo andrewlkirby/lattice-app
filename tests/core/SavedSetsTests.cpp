@@ -70,7 +70,8 @@ TEST_CASE("Sets saved by each milestone load as they were, and play", "[core][mo
     };
     const auto saved = GENERATE(Saved{"v1-m2.lset", 1, "/TRACKS/TRACK/DEVICES /MASTER/DEVICES /RETURNS"},
                                 Saved{"v2-m3.lset", 2, "/MASTER/DEVICES /RETURNS"}, Saved{"v3-m3.lset", 3, ""},
-                                Saved{"v3-m4.lset", 3, ""}, Saved{"v3-m6.lset", 3, ""});
+                                Saved{"v3-m4.lset", 3, ""}, Saved{"v3-m6.lset", 3, ""},
+                                Saved{"v3-m6d.lset", 3, ""});
     INFO(saved.file);
     const auto xml = juce::parseXML(sets.getChildFile(saved.file));
     REQUIRE(xml != nullptr);

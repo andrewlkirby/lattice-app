@@ -5,6 +5,7 @@
 
 #include "core/model/LiveSet.h"
 #include "devices/effects/Compressor.h"
+#include "devices/external/ExternalDevices.h"
 #include "devices/effects/EqEight.h"
 #include "devices/effects/Limiter.h"
 #include "devices/effects/Reverb.h"
@@ -86,6 +87,32 @@ inline void buildFeatureSet(LiveSet& set)
     hosted.getChildWithName(ids::deviceState).setProperty(pluginTypes::data, "TGF0dGljZQ==", set.undoManager());
     hosted.getChildWithName(ids::deviceState).setProperty(pluginTypes::configured, "1 2", set.undoManager());
     set.setDeviceParameter(hosted, "1", 0.25);
+
+    // Hardware (6d): 3 has a MIDI output for when it has no instrument, and an outboard effect; 4 an
+    // External Instrument behind the plugin. Nothing by these names is connected.
+    set.setTrackMidiOutput(3, "Absent Synth Port");
+    set.setTrackMidiOutputChannel(3, 7);
+    HardwareProfile profile;
+    profile.name = "Mono Bass";
+    profile.method = RetuneMethod::monoBend;
+    profile.bendRange = 12;
+    profile.glideMs = 40.0;
+    set.track(3).appendChild(profile.toTree(), set.undoManager());
+    auto outboard = set.insertDevice(LiveSet::chainOf(set.track(3)), -1, ExternalEffectDevice::typeId);
+    set.setDeviceParameter(outboard, "extFx.mix", 0.5);
+    set.setDeviceParameter(outboard, "extFx.latency", 2.5);
+    auto outboardState = outboard.getChildWithName(ids::deviceState);
+    outboardState.setProperty(externalIds::outputLeft, 2, set.undoManager());
+    outboardState.setProperty(externalIds::outputRight, 3, set.undoManager());
+    outboardState.setProperty(externalIds::inputLeft, 2, set.undoManager());
+    outboardState.setProperty(externalIds::inputRight, 3, set.undoManager());
+    auto hardware = set.insertDevice(LiveSet::chainOf(set.track(4)), -1, ExternalInstrumentDevice::typeId);
+    auto hardwareState = hardware.getChildWithName(ids::deviceState);
+    hardwareState.setProperty(externalIds::port, "Absent Synth Port", set.undoManager());
+    hardwareState.setProperty(externalIds::channel, 2, set.undoManager());
+    profile.name = {};
+    profile.method = RetuneMethod::perNote;
+    hardwareState.appendChild(profile.toTree(), set.undoManager());
 
     // Clips, on every track.
     for (int t = 0; t < 5; ++t)
