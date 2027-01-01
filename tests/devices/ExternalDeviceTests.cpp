@@ -21,7 +21,7 @@ namespace
 {
 constexpr double rate = 48000.0;
 constexpr int block = 256, inLatency = 90, outLatency = 130;
-constexpr int numChannels = 6; // the interface's; 0, 1, 4 and 5 are open
+// The interface has six channels each way; 0, 1, 4 and 5 are open.
 
 /** An engine on an interface whose outputs 5 and 6 and MIDI port lead to hardware that returns on
     inputs 5 and 6, hardwareDelay samples later. */
