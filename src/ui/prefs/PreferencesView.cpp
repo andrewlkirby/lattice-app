@@ -182,7 +182,7 @@ private:
         if (selector != nullptr)
         {
             addAndMakeVisible(*selector);
-            rows.push_back({"", selector.get(), 0.0f, juce::roundToInt(themeOf(*this).controlHeight * 14.0f), false, 0});
+            rows.push_back({"", selector.get(), 0.0f, juce::roundToInt(themeOf(*this).controlHeight * 16.0f), false, 0});
         }
         else
             note("The audio device is opening...", 1);
@@ -229,7 +229,7 @@ private:
                                     : juce::String("play a note to measure"))
                  << "\n";
             const auto load = context.engine.callbackStats().summary();
-            text << "Audio load: " << juce::String(load.p50 * 100.0, 0) << "% median, " << juce::String(load.max * 100.0, 0) << "% at most, "
+            text << "Audio load: " << juce::roundToInt(load.p50 * 100.0) << "% median, " << juce::roundToInt(load.max * 100.0) << "% at most, "
                  << static_cast<int>(load.overruns) << " late buffers";
         }
         if (readout.getText() != text)

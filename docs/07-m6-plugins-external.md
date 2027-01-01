@@ -449,6 +449,33 @@ The checks:
 - **Engine addition:** live audio input is passed through the track, with monitoring and delay compensation. This is also the base for audio tracks after the MVP.
 - **External Audio Effect device:** sends audio to interface outputs and returns from inputs, with latency measurement, for outboard effects.
 
+### As built (6d, 2027-01-01)
+- **Ports** (`MidiOutputs`, `MidiOutPort`):
+  - Each open port has a thread of its own, which waits for each message's time with `platform::PreciseWaiter` (a high-resolution waitable timer on Windows, `sem_clockwait` on Linux, a Mach semaphore on macOS) and hands it to the driver. **Windows MIDI Services and the ALSA sequencer queue aren't used:** the waits meet the target on their own, and work the same everywhere. `MidiOutBackend` and `MidiOutConnection::send`, which is given each message's due time, are where a timestamping API would go in.
+  - **Jitter:** the `[timing]` test (1,000 notes over 20 seconds) checks p99 at or below 1 ms, up to the moment the driver is called. A first run while other programs were busy gave a median of 0.3 ms, p99 0.6 ms and at most 0.81 ms. The quiet-machine figures come with 6g. What a USB interface adds after that isn't measured.
+  - `AudioClock` turns the callbacks' times into steady ones, without their jitter, and follows the card's real rate.
+  - A port has one owner: a control surface's is reserved, and tracks can't use it. Otherwise everyone who names it shares it. Sets name ports by name, so a set finds the same interface on another day.
+  - Notes never hang: a port knows what it has sounding, and ends it when it closes, the route changes, or the audio device stops.
+  - **The offset per port** is in Preferences > MIDI (-200 to +200 ms).
+- **When notes are sent:**
+  - A track's **MIDI To** (used when it has no instrument) sends each note for when the mix is heard: the buffer, the driver's output latency and the delay compensation are all waited for.
+  - An **External Instrument with a return** sends as early as is steady, one buffer after the note is computed. Its latency is the round trip (two buffers and the input latency) plus the hardware's own, and delay compensation does the rest. With no return, it waits as MIDI To does.
+- **Retuning** (`HardwareOut`), as planned, and:
+  - Every pitch comes from `TrackTuning`, so the note offset, the track's bend, per-note slides and a tuning change reach held notes too.
+  - A note the synth can't reach (beyond its bend range, or above MTS's 13,290 Hz) isn't sent, rather than played out of tune, and the button warns.
+  - In MPE, what belongs to every note goes to channel 1, and a note's own pressure and timbre to its channel.
+  - The synth is told its bend range and MPE zone when it connects, if the profile says so. **Send Setup Again** is for one switched on later.
+- **Hardware Profiles** are edited in a callout from the mixer or the device, and saved by name in `Hardware Profiles/` in the user folder. There's **no step-by-step wizard:** the callout holds its first step, playing the track is the second, and the third is the Tuning Verifier (6e).
+- **Live audio input:** `LiveIo` gives devices the interface's inputs by channel number, and `ExternalSend` takes audio to any output. Only the external devices use them, and a plain track still doesn't monitor audio. No input is open until it's ticked in Preferences > Audio, and the master plays on the first two open outputs.
+- **Measuring the latency** (`LatencyProbe`): it listens to the noise at rest, sends a note or a click, and times the first sound 12 dB above the noise, five times over. The median counts. It gives up after 0.6 s of silence.
+- **Mixer:** MIDI From and its channel now share a row, so MIDI To and its retuning fit without the strip getting taller. The output channel is in the retuning callout.
+- **Saved sets:** new properties only, so format version 3 stays. `tests/data/sets/v3-m6d.lset` has them.
+- **Tests:** there's no hardware here, so `tests/support/HardwareSynth.h` stands in for it. It works out each note's pitch from the bends, ranges and MTS tables it receives.
+  - All 128 Colundi notes are in tune to within half a bend step (bend ranges of 2, 12 and 48), or 0.0035 cents with MTS. The one exception is a note exactly at the top of the range, where MIDI's largest bend is a step short.
+  - Channel choice and stealing, glide with different block sizes, slides, and a tuning changed under held notes.
+  - A simulated cable loop: the measured latency, the External Instrument's timing and the External Audio Effect's wet and dry line up to within a sample.
+- **Not tested:** a real synth, or a real interface's round trip.
+
 ## 6e: Clock sync and the Tuning Verifier
 
 ### MIDI clock
