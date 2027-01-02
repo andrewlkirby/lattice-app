@@ -107,7 +107,7 @@ struct Rig
         REQUIRE_FALSE(verifier.isRunning());
     }
 
-    const int violationsBefore = static_cast<int>(rt::violationCount());
+    const std::uint64_t violationsBefore = rt::violationCount();
     const int delay;
     bool connected = true;
     TuningRegistry tunings;
