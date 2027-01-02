@@ -273,6 +273,13 @@ public:
                 return &r->remote;
         return nullptr;
     }
+    juce::ToggleButton* syncSwitch(const juce::String& identifier)
+    {
+        for (auto& r : inputRows)
+            if (r->identifier == identifier)
+                return &r->sync;
+        return nullptr;
+    }
     /** Tests: inputs other than the system's. */
     void rebuildWith(const juce::Array<juce::MidiDeviceInfo>& inputs)
     {
@@ -289,8 +296,7 @@ private:
         {
             for (auto* b : {&track, &remote, &sync})
                 addAndMakeVisible(*b);
-            sync.setEnabled(false);
-            sync.setTooltip("Following an external MIDI clock comes in M6.");
+            sync.setTooltip("The transport can follow this input's MIDI clock: one input at a time. EXT in the control bar switches it.");
             track.setTooltip("Notes from this input reach the armed tracks.");
             remote.setTooltip("MIDI Map (Ctrl+M) listens to this input.");
         }
@@ -317,8 +323,10 @@ private:
         juce::String name;
         bool reserved = false;
         juce::Slider offset{juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight};
+        juce::ToggleButton clock{"Clock"};
         OutputRow()
         {
+            clock.setTooltip("Sends MIDI clock, start, stop and the song position, so a sequencer or drum machine plays in time.");
             offset.setRange(-MidiOutputs::maxOffsetMs, MidiOutputs::maxOffsetMs, 0.1);
             offset.setTextValueSuffix(" ms");
             offset.setDoubleClickReturnValue(true, 0.0);
@@ -336,7 +344,12 @@ private:
                 g.drawText("used by a control surface", getLocalBounds().withLeft(getWidth() / 2), juce::Justification::centredLeft, true);
             }
         }
-        void resized() override { offset.setBounds(getLocalBounds().withLeft(getWidth() / 2)); }
+        void resized() override
+        {
+            auto r = getLocalBounds().withLeft(getWidth() / 2);
+            clock.setBounds(r.removeFromLeft(r.getWidth() / 4));
+            offset.setBounds(r);
+        }
     };
 
     void midiOutputsChanged() override { layOut(); }
@@ -362,15 +375,16 @@ private:
             const bool open = !context.engine.isOpening() && manager.isMidiInputDeviceEnabled(d.identifier);
             r->track.setToggleState(open && !prefs::nonTrackInputs(context.settings).contains(d.identifier), juce::dontSendNotification);
             r->remote.setToggleState(remotes.contains(d.identifier), juce::dontSendNotification);
-            // An input is open while either switch is on; with only Remote on, its notes don't
-            // reach the tracks.
+            r->sync.setToggleState(context.settings.getValue(prefs::clockInputKey) == d.identifier, juce::dontSendNotification);
+            // An input is open while any switch is on; without Track, its notes don't reach the
+            // tracks.
             const auto apply = [this, id = d.identifier, row = r.get()] {
-                const bool track = row->track.getToggleState(), remote = row->remote.getToggleState();
+                const bool track = row->track.getToggleState(), remote = row->remote.getToggleState(), sync = row->sync.getToggleState();
                 prefs::setRemoteInput(context.settings, id, remote);
-                prefs::setNonTrackInput(context.settings, id, remote && !track);
-                if (!context.engine.isOpening())
+                prefs::setNonTrackInput(context.settings, id, (remote || sync) && !track);
+                if (!context.engine.isOpening() && !context.engine.isSurfaceInput(id)) // a surface keeps its own open
                 {
-                    context.engine.getDeviceManager().setMidiInputDeviceEnabled(id, track || remote);
+                    context.engine.getDeviceManager().setMidiInputDeviceEnabled(id, track || remote || sync);
                     if (const auto xml = context.engine.getDeviceManager().createStateXml())
                         context.settings.setValue(prefs::deviceStateKey, xml.get());
                 }
@@ -379,6 +393,22 @@ private:
             };
             r->track.onClick = apply;
             r->remote.onClick = apply;
+            r->sync.onClick = [this, apply, id = d.identifier, row = r.get()] {
+                const bool on = row->sync.getToggleState();
+                if (on)
+                {
+                    // One clock at a time: the input that had it lets go.
+                    for (auto& other : inputRows)
+                        if (other.get() != row && other->sync.getToggleState())
+                        {
+                            other->sync.setToggleState(false, juce::dontSendNotification);
+                            other->remote.onClick();
+                        }
+                    context.settings.setValue(prefs::followClockKey, true);
+                }
+                context.settings.setValue(prefs::clockInputKey, on ? id : juce::String());
+                apply();
+            };
             if (context.engine.isSurfaceInput(d.identifier))
             {
                 // A control surface's port: the surface decides what goes where.
@@ -403,17 +433,26 @@ private:
             };
             r->addChildComponent(r->offset);
             r->offset.setVisible(!info.reserved);
+            r->clock.setTitle(info.name + " clock");
+            r->clock.setToggleState(prefs::clockOutputs(context.settings).contains(info.name), juce::dontSendNotification);
+            r->clock.onClick = [this, row = r.get()] {
+                prefs::setClockOutput(context.settings, row->name, row->clock.getToggleState());
+                if (context.midiChanged)
+                    context.midiChanged();
+            };
+            r->addChildComponent(r->clock);
+            r->clock.setVisible(!info.reserved);
             list.addAndMakeVisible(*r);
             outputRows.push_back(std::move(r));
         }
-        outputsHeading.setText(outputRows.empty() ? "No MIDI outputs are connected." : "MIDI outputs, and how much later to send to each", juce::dontSendNotification);
+        outputsHeading.setText(outputRows.empty() ? "No MIDI outputs are connected." : "MIDI outputs: which get MIDI clock, and how much later to send to each", juce::dontSendNotification);
         list.addAndMakeVisible(outputsHeading);
 
         rows.clear();
         if (devices.isEmpty())
             note("No MIDI inputs are connected. The computer keyboard and the on-screen keys still play the armed track.", 2);
         else
-            note("Track: the input's notes reach the armed tracks. Remote: MIDI Map (Ctrl+M) listens to it. Sync (following an external clock) comes in M6.", 2);
+            note("Track: the input's notes reach the armed tracks. Remote: MIDI Map (Ctrl+M) listens to it. Sync: the transport follows its MIDI clock.", 2);
         row("", list, 0.0f, true);
         resized();
     }

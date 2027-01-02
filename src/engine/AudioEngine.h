@@ -8,6 +8,8 @@
 #include "engine/EngineCommands.h"
 #include "engine/EngineSnapshot.h"
 #include "engine/MidiInputQueue.h"
+#include "engine/clock/ClockFollower.h"
+#include "engine/clock/ClockSender.h"
 #include "engine/midiout/AudioClock.h"
 #include "engine/midiout/MidiOutputs.h"
 #include "engine/WorkerPool.h"
@@ -83,11 +85,19 @@ public:
     /** Message thread. nullptr lets the input go; returns once no MIDI thread is in the old sink. */
     void setSurfaceSink(const juce::String& inputIdentifier, SurfaceSink* sink, bool notesToTracks);
     bool isSurfaceInput(const juce::String& inputIdentifier) const;
-    /** What a MIDI input callback does with a message (an input's identifier; tests call it). */
-    void receiveMidi(const juce::String& inputIdentifier, const juce::MidiMessage& message);
+    /** What a MIDI input callback does with a message (an input's identifier; tests call it).
+        clockSeconds: when a MIDI clock message came (default: now). */
+    void receiveMidi(const juce::String& inputIdentifier, const juce::MidiMessage& message, double clockSeconds = -1.0);
     /** The computer's MIDI outputs, for tracks and devices that play hardware (docs/07, 6d). None
         until they're given a backend (the app's: MidiOutBackend::system()). */
     MidiOutputs& midiOutputs() noexcept { return midiOuts; }
+
+    /** MIDI clock out: to which outputs (docs/07, 6e). Message thread. */
+    ClockSender& clockOut() noexcept { return clockSender; }
+    /** The input whose MIDI clock the transport follows, by its identifier; empty: none, the
+        transport keeps its own time. Message thread. */
+    void setClockInput(const juce::String& inputIdentifier);
+    bool isFollowingClock() const noexcept { return followClock.load(std::memory_order_relaxed); }
 
     /** What's open on the audio interface, and its delays. */
     struct InterfaceLayout
@@ -121,6 +131,7 @@ public:
         snapshots.collect();
         workers.collect();
         previewPlayer.collectGarbage();
+        clockSender.collectGarbage();
     }
 
     /** Any thread except the audio thread. Returns false if the queue was full. */
@@ -245,6 +256,11 @@ private:
     TestToneSource tone;
     PreviewPlayer previewPlayer;
     MidiOutputs midiOuts; // before the track processors, which use it until they go
+    ClockSender clockSender{midiOuts};
+    ClockFollower clockFollower; // the audio thread's
+    MpscQueue<ClockMessage> clockQueue{1024};
+    std::atomic<bool> followClock{false};
+    juce::String clockInput; // under remoteLock
     InterfaceTiming timing;
     AudioClock audioClock;
     std::vector<int> inputMap, outputMap; // by the interface's channel: its index among the open ones, or -1

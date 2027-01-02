@@ -693,6 +693,7 @@ void SnapshotBuilder::rebuildNow()
 
     // MIDI sent out of the computer waits as long as the slowest path to the master, and through it.
     const int mixDelay = slowestTrack + slowestReturn + snapshot->master->latencySamples();
+    snapshot->mixDelay = mixDelay;
     for (const auto& ts : snapshot->tracks)
         ts.processor->setMidiOutDelay(snapshot->reducedLatencyWhenMonitoring && ts.arm ? 0 : mixDelay);
 

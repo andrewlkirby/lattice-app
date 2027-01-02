@@ -20,7 +20,8 @@ enum class CommandType : std::uint8_t
     EndRecording,     // trackId: ends an open-ended recording at the launch quantization
     SetSessionRecord, // flag
     SetRandomSeed,    // value (follow actions)
-    PreviewNote       // trackId, value = pitch, scene = velocity (0: the note's end): auditioning a note
+    PreviewNote,      // trackId, value = pitch, scene = velocity (0: the note's end): auditioning a note
+    PreviewBend       // trackId, value = the pitch wheel (0 to 16383): the Tuning Verifier's known bend
 };
 
 struct EngineCommand

@@ -446,6 +446,10 @@ TuningView::TuningView(SessionController& s, TuningRegistry& tunings, SessionSel
     button(copyBtn, "Copies the rows shown (or the selected ones) as tab-separated text.", [this] { copyToClipboard(); });
     button(exportBtn, "Saves this tuning for synths outside Lattice: as a .tun or .scl + .kbm file, or as an MTS bulk dump (.syx).",
            [this] { showExportMenu(); });
+    button(verifyBtn, "Plays the track's notes one by one and measures whether they're in this tuning: for hardware and plugins.", [this] {
+        if (actions.verify)
+            actions.verify();
+    });
 
     filterBox.setTitle("Filter");
     filterBox.setTextToShowWhenEmpty("Filter: index, Hz or label", themeOf(*this).textDim);
@@ -1197,6 +1201,7 @@ void TuningView::resized()
     playableToggle.setBounds(take(tools, 3.0f));
     copyBtn.setBounds(take(tools, 2.5f));
     exportBtn.setBounds(take(tools, 3.0f));
+    verifyBtn.setBounds(take(tools, 2.5f));
     if (editing)
     {
         tools.removeFromLeft(gap * 2);

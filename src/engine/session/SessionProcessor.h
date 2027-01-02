@@ -6,6 +6,8 @@
 #include "engine/EngineCommands.h"
 #include "engine/EngineSnapshot.h"
 #include "engine/Metronome.h"
+#include "engine/clock/ClockFollower.h"
+#include "engine/clock/ClockSender.h"
 #include "devices/dsp/DelayLine.h"
 #include "engine/Transport.h"
 #include "engine/WorkerPool.h"
@@ -34,6 +36,10 @@ struct TransportState
     double tempo = 120.0;
     double barOrigin = 0.0;
     std::int64_t sample = 0;
+    /** Following an external clock: how that's going, and its tempo (0 until it's known). `tempo` is
+        then the transport's, which is at times a hair off it to stay in step. */
+    ClockSyncState sync = ClockSyncState::off;
+    double syncTempo = 0.0;
 };
 
 /** The session engine on the audio thread (docs/03-m2-engine-session.md, parts 2b-2d): applies
@@ -51,6 +57,17 @@ public:
 
     /** Not on the audio thread. */
     void prepare(double sampleRate, int maxBlockSize);
+
+    /** Before processing starts: what clocks go out through, and come in from while setFollowing()
+        says so. Both outlive this; null: none. */
+    void setClocks(ClockSender* out, ClockFollower* in) noexcept
+    {
+        clockOut = out;
+        clockIn = in;
+    }
+    /** Audio thread, before a chunk: whether the transport follows the clock that comes in
+        (docs/07-m6-plugins-external.md, 6e). */
+    void setFollowing(bool shouldFollow) noexcept { following = shouldFollow; }
 
     /** Audio thread. numSamples must not exceed the prepared block size. Fills left/right. */
     void process(const EngineSnapshot* snapshot, const EngineCommand* commands, int numCommands,
@@ -94,7 +111,13 @@ private:
     void fireDue(const EngineSnapshot& snapshot, std::int64_t sample) noexcept;
     bool isDue(double beat, std::int64_t sample) const noexcept;
 
-    void ensurePlaying(std::int64_t sample) noexcept;
+    /** Starts the transport if it's stopped: at bar 1, or where the external clock is if that's
+        running. True if what's launched now starts at bar 1 with it (and not on the grid). */
+    bool ensurePlaying(std::int64_t sample, double stoppedBeat = 0.0) noexcept;
+    bool isClockRunning() const noexcept { return following && clockIn->isRunning() && clockIn->tempo() > 0.0; }
+    /** Starts, stops and steers the transport by the external clock. */
+    void followClock(const EngineSnapshot& snapshot, std::int64_t sample, double nowSeconds) noexcept;
+    void restartWithClock(const EngineSnapshot& snapshot, std::int64_t sample) noexcept;
     double quantizedBeat(Quantization q, double beat) const noexcept;
     double clipQuantizedBeat(const ClipData& clip, double beat) const noexcept;
     void setPending(const TrackSnapshot& track, const TrackSessionState::Pending& pending) noexcept;
@@ -126,6 +149,13 @@ private:
     SpscFifo<EngineEvent>& eventsOut;
     Transport clock;
     Metronome metronome;
+    ClockSender* clockOut = nullptr;
+    ClockFollower* clockIn = nullptr;
+    bool following = false, wasFollowing = false;
+    bool catchingUp = false;      // the transport is off the external clock by enough to steer
+    double followedTempo = 0.0;   // the external clock's, but for what's only its jitter
+    double heardSeconds = 0.0;    // when the chunk's first sample is heard (steady clock)
+    ClockSyncState syncState = ClockSyncState::off;
     std::int64_t now = 0;
     double sampleRate = 48000.0;
     int maxBlock = 0;

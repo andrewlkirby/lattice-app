@@ -46,6 +46,8 @@ add_executable(lattice_tests
     engine/AudioEngineTests.cpp
     engine/GroupTrackEngineTests.cpp
     engine/LiveInputTests.cpp
+    engine/ClockTests.cpp
+    engine/TuningVerifierTests.cpp
     engine/MidiOutTests.cpp
     engine/MixerRoutingTests.cpp
     engine/ParallelProcessingTests.cpp

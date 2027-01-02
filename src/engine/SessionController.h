@@ -102,6 +102,8 @@ public:
         the track's arm and monitoring; it isn't recorded. velocity 0 ends it. */
     void previewNote(int trackIndex, int pitch, int velocity);
     /** Ends every note previewNote() started and hasn't ended. */
+    /** The pitch wheel on the track's instrument (8192: none), for the Tuning Verifier. */
+    void previewBend(int trackIndex, int wheel);
     void endPreviews();
 
     /** Tap tempo: the average of the last 4 intervals; a pause of more than 2 s starts over.

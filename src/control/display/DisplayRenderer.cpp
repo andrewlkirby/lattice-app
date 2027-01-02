@@ -215,7 +215,30 @@ DisplayRenderer::Layout DisplayRenderer::layoutFor(juce::Rectangle<float> bounds
     return l;
 }
 
+namespace
+{
+void drawNotice(juce::Graphics& g, const juce::String& text, juce::Rectangle<float> bounds, const ui::Theme& theme)
+{
+    const float size = std::min(bounds.getHeight() * 0.16f, bounds.getWidth() * 0.05f);
+    const auto box = bounds.withSizeKeepingCentre(std::min(bounds.getWidth() * 0.96f, size * 0.62f * static_cast<float>(text.length() + 4)), size * 2.4f);
+    const auto c = DisplayRenderer::coloursFor(theme);
+    g.setColour(c.background);
+    g.fillRect(box);
+    g.setColour(c.dim);
+    g.drawRect(box, std::max(1.0f, size * 0.06f));
+    label(g, text, box, size, theme.text);
+}
+} // namespace
+
 void DisplayRenderer::draw(juce::Graphics& g, const DisplayFrame& frame, juce::Rectangle<float> bounds, int across,
+                           const ui::Theme& theme)
+{
+    drawFrame(g, frame, bounds, across, theme);
+    if (frame.notice.isNotEmpty())
+        drawNotice(g, frame.notice, bounds, theme);
+}
+
+void DisplayRenderer::drawFrame(juce::Graphics& g, const DisplayFrame& frame, juce::Rectangle<float> bounds, int across,
                            const ui::Theme& theme)
 {
     const auto c = coloursFor(theme);

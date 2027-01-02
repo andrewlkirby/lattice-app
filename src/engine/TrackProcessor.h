@@ -1,10 +1,12 @@
 #pragma once
 
 #include "core/RealtimeCheck.h"
+#include "core/RtShared.h"
 #include "core/Seqlock.h"
 #include "core/SettledShared.h"
 #include "devices/dsp/DelayLine.h"
 #include "devices/framework/DeviceChain.h"
+#include "engine/AudioCapture.h"
 #include "engine/midiout/HardwareOut.h"
 #include "engine/session/ClipPlayer.h"
 #include "tuning/TrackTuning.h"
@@ -72,6 +74,7 @@ struct TrackSessionState
     Pending pending;
     bool stopAfterLaunch = false; // Gate: released before the queued launch happened
     double followBeat = never;    // when the playing clip's follow action fires
+    std::int64_t resumeClipId = 0; // what played when an external clock stopped: it plays again with it
     double endRecordingBeat = never;
 
     // Recording a new clip (as opposed to overdubbing a playing one)
@@ -200,6 +203,10 @@ public:
     /** Message thread: whether some device sidechains from this track before its effects. */
     void setPreFxTapWanted(bool wanted) noexcept { tapWanted.store(wanted, std::memory_order_relaxed); }
 
+    /** Message thread: records what the instrument plays (the audio preFxTap() gives) until another,
+        or null, is set. */
+    void setCapture(std::shared_ptr<AudioCapture> audio);
+
     /** The latency of the chain in use (audio thread) or published (message thread). */
     int latencySamples() const noexcept { return publishedLatency.load(std::memory_order_relaxed); }
 
@@ -247,6 +254,8 @@ private:
     float* sendChannels[4] = {nullptr, nullptr, nullptr, nullptr}; // pre-fader L R, post-fader L R
     dsp::DelayLine sendLines[2];
     std::atomic<bool> tapWanted{false};
+    RtShared<AudioCaptureTarget> captures;
+    std::atomic<bool> capturing{false}; // captures holds one: spares the rest the look
     std::atomic<int> publishedLatency{0};
     dsp::DelayLine compensationLines[2];
     // A new compensation fades from the old delay to the new one, so a latency change elsewhere

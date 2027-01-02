@@ -148,6 +148,28 @@ void applyMidiOutputOffsets(const juce::PropertiesFile& settings, AudioEngine& e
             engine.midiOutputs().setOffsetMs(name, line.upToFirstOccurrenceOf(" ", false, false).getDoubleValue());
 }
 
+juce::StringArray clockOutputs(const juce::PropertiesFile& settings)
+{
+    auto names = juce::StringArray::fromLines(settings.getValue(clockOutputsKey));
+    names.removeEmptyStrings();
+    return names;
+}
+
+void setClockOutput(juce::PropertiesFile& settings, const juce::String& name, bool on)
+{
+    auto names = clockOutputs(settings);
+    names.removeString(name);
+    if (on)
+        names.add(name);
+    settings.setValue(clockOutputsKey, names.joinIntoString("\n"));
+}
+
+void applyClock(const juce::PropertiesFile& settings, AudioEngine& engine)
+{
+    engine.setClockInput(settings.getBoolValue(followClockKey, true) ? settings.getValue(clockInputKey) : juce::String());
+    engine.clockOut().setPorts(clockOutputs(settings));
+}
+
 void setMidiOutputOffset(juce::PropertiesFile& settings, AudioEngine& engine, const juce::String& name, double ms)
 {
     engine.midiOutputs().setOffsetMs(name, ms);

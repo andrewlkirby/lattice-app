@@ -138,6 +138,8 @@ private:
         const int status = m.bytes[0] & 0xf0;
         if (status == 0x90 || status == 0x80)
             sounding[index(m.bytes[0] & 0x0f, m.bytes[1])] = status == 0x90 && m.bytes[2] > 0;
+        else if (m.bytes[0] == 0xfa || m.bytes[0] == 0xfb || m.bytes[0] == clockStop)
+            clockRuns = m.bytes[0] != clockStop;
         connection->send(m.bytes, m.size, m.due);
         port.unsent.fetch_sub(1, std::memory_order_release);
     }
@@ -156,6 +158,8 @@ private:
 
     void endSounding()
     {
+        if (std::exchange(clockRuns, false)) // what follows our clock would wait for ticks
+            connection->send(&clockStop, 1, steadyNow());
         if (sounding.none())
             return;
         for (int channel = 0; channel < 16; ++channel)
@@ -178,6 +182,8 @@ private:
     std::vector<Waiting> waiting; // a heap
     std::uint64_t order = 0;
     std::bitset<16 * 128> sounding;
+    bool clockRuns = false; // Start or Continue was sent, and no Stop
+    static constexpr std::uint8_t clockStop = 0xfc;
 };
 
 // --- MidiOutPort ----------------------------------------------------------------------------------------

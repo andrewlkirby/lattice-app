@@ -27,6 +27,7 @@
 #include "ui/mapping/MapOverlay.h"
 #include "ui/find/FindView.h"
 #include "ui/theme/LatticeLookAndFeel.h"
+#include "ui/tuning/TuningVerifierView.h"
 #include "ui/tuning/TuningView.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -75,6 +76,8 @@ public:
     ClipView& clipView() noexcept { return *clip; }
     DeviceView& deviceView() noexcept { return *devices; }
     TuningView& tuningView() noexcept { return *tunings_; }
+    /** The Tuning Verifier, or null until it's first opened. */
+    TuningVerifierView* tuningVerifier() noexcept;
     /** New, Open, Save, recent sets, autosave and the window's title. */
     SetFileActions& files() noexcept { return *setFiles; }
     UndoHistoryView& undoHistory() noexcept { return *history; }
@@ -138,6 +141,7 @@ public:
     void showTuningView();
     /** Asks for a tuning file (.scl, .tun or Colundi .txt) and gives it to a track. */
     void chooseTuningFile(int track);
+    void showTuningVerifier();
     /** Where the tuning editor saves (the User Library's Tunings folder, which the browser shows). */
     juce::File userTuningsFolder() const;
 
@@ -297,6 +301,7 @@ private:
     std::unique_ptr<UndoHistoryView> history;
     juce::Component::SafePointer<juce::DialogWindow> missingWindow;
     std::unique_ptr<juce::DocumentWindow> preferencesWindow;
+    std::unique_ptr<juce::DocumentWindow> verifierWindow;
     std::unique_ptr<Mappings> mapper;
     void tickMapper();
     struct Wake final : juce::AsyncUpdater

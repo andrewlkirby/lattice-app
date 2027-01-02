@@ -498,6 +498,31 @@ The checks:
 - **Bend-range check:** the tool sends a known bend and measures the result. A mismatch with the profile's range is flagged.
 - It works on plugins too, internally with no audio interface. This gives a way to check whether an MTS-ESP-aware plugin follows the tuning.
 
+### As built (6e, 2027-01-01)
+- **Clock out** (`ClockSender`): Preferences > MIDI, **Clock** on each output.
+  - Ticks go through the timed output path, due when the beat is heard, so the port's offset applies to them too. They also run while stopped, so the other machine knows the tempo before it starts.
+  - Playing from the start of the set sends Start just before the first tick. Anywhere else, it's the song position and Continue at the next sixteenth. An output switched on while playing joins the same way.
+  - A port that closes while its clock runs sends Stop first.
+- **Clock in** (`ClockFollower`): Preferences > MIDI, **Sync** on one input. **EXT** then appears in the control bar and switches following on and off.
+  - **Not a phase-locked loop as such:** a straight line is fitted through the last 6 to 96 ticks (least squares). The more ticks, the steadier, and when the newest leave the line the window halves, so a tempo step is picked up at once. The transport is then steered onto the line, at most 20% faster or slower, starting at 1 ms apart and stopping at 0.2 ms.
+  - Start, stop, continue and the song position are followed. Play pressed here while the other machine runs joins it where it is.
+  - While following, the set's and the scenes' tempos wait, and come back when it's switched off. Tap and a controller's tempo encoder do nothing.
+  - With no tick for half a second the clock is lost: the last tempo carries on.
+  - Clock and other system real-time messages no longer reach the tracks.
+  - Controller displays say for two seconds when the clock is found or lost, or when the tempo encoder is turned.
+- **Tuning Verifier** (`TuningVerifier`, `PitchDetector`): **Verify...** in the Tuning view, or the command.
+  - **One way for everything:** it plays the track's instrument and records what comes out of it, before the effects. So hardware, plugins and built-in instruments are all measured alike, and a MIDI effect in front of the instrument is measured with it.
+  - YIN gives the first pitch. Then the sound is compared with itself two, four, eight... periods later, each time narrowing the period. That finds a steady tone to 0.01 cent in 0.4 s (0.03 above 4 kHz).
+  - Two oscillators a few cents apart still give a pitch, but it moves with their beating: the Synth as it comes reads up to 0.2 cent off. For the finest figures, use one plain oscillator.
+  - **Bends:** one note is played bent by about 50 cents, small enough for any synth's range. The ratio of heard to expected gives the range the synth is really set to, and the message names both.
+  - **Latency** (External Instrument only) uses 6d's `LatencyProbe`, and sets the parameter with one undo step.
+  - It won't start while the set plays, and stops after three silent notes.
+- **Tests:**
+  - Clock: a simulated machine with jitter and tempo steps, every block size, and one Lattice following another.
+  - The built-in Synth in Colundi is within 0.1 cent. A simulated synth on a cable is in tune and its latency right to a sample; set to a range of 2 with a profile of 48, it's reported as 2.
+  - **Surge XT, VST3 and CLAP** (`[.walkthrough][verifier]`, with the real plugins): every note within 0.01 cent of 12-TET, and all 49 Colundi notes flagged, as MTS-ESP isn't installed here.
+- **Not tested:** Surge XT in Colundi over MTS-ESP (the hands-on check), a real sequencer or drum machine, a real synth, and the verifier by ear.
+
 ## 6f: Crash isolation (sandboxing) — `src/hosting/sandbox/`
 Running a plugin in the app's own process is fastest, but a crash in the plugin takes down the whole app. So isolation is **user-selectable**, as in Bitwig.
 - **Modes** (set as a default in Preferences, and per device):

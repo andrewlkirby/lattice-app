@@ -266,6 +266,8 @@ void SurfaceController::handleEncoder(const SurfaceInput& input)
 
 void SurfaceController::turnTempo(int steps)
 {
+    if (ctx.session.audioEngine().isFollowingClock())
+        return showClock(); // its tempo counts: turning the set's would do nothing now and surprise later
     // A BPM a step (Shift: a hundredth); a turn is one undo step (a pause of a second ends it).
     const double now = juce::Time::getMillisecondCounterHiRes();
     if (now - lastTempoTurn > 1000.0)
@@ -292,7 +294,11 @@ bool SurfaceController::handleGlobal(const SurfaceInput& input)
     case Role::play: commands.perform(shift ? "transport.continue" : "transport.playStop"); return true;
     case Role::record: commands.perform("transport.sessionRecord"); return true;
     case Role::metronome: commands.perform("transport.metronome"); return true;
-    case Role::tapTempo: commands.perform("transport.tapTempo"); return true;
+    case Role::tapTempo:
+        if (ctx.session.audioEngine().isFollowingClock())
+            showClock();
+        commands.perform("transport.tapTempo");
+        return true;
     case Role::undo: commands.perform(shift ? "edit.redo" : "edit.undo"); return true;
     case Role::stopAll: commands.perform("transport.stopAllClips"); return true;
     case Role::newClip: createNew(shift); return true;
@@ -392,6 +398,8 @@ void SurfaceController::refresh()
     {
         DisplayFrame frame;
         encoderOwner().display(frame);
+        if (noticeEnd.isTimerRunning())
+            frame.notice = clockText();
         if (!shownAnyFrame || !(frame == shownFrame))
         {
             shownFrame = std::move(frame);
@@ -455,11 +463,32 @@ void SurfaceController::listenToFeed()
 {
     ctx.feed.removeListener(this);
     listened = current().aspects() | (knobs() != nullptr ? knobs()->aspects() : 0u);
-    ctx.feed.addListener(this, listened);
+    ctx.feed.addListener(this, listened | ui::EngineStateFeed::clockAspect);
 }
 
-void SurfaceController::engineStateChanged(std::uint32_t)
+juce::String SurfaceController::clockText() const
 {
+    const auto& t = ctx.feed.transport();
+    switch (t.sync)
+    {
+    case ClockSyncState::off: return "Own tempo: " + juce::String(ctx.session.set().tempo(), 2);
+    case ClockSyncState::waiting: return "External clock: none coming in";
+    case ClockSyncState::locking: return "External clock: finding the tempo";
+    case ClockSyncState::locked: break;
+    }
+    return "External clock: " + juce::String(t.syncTempo, 1);
+}
+
+void SurfaceController::showClock()
+{
+    noticeEnd.startTimer(2000);
+    later();
+}
+
+void SurfaceController::engineStateChanged(std::uint32_t aspects)
+{
+    if ((aspects & ui::EngineStateFeed::clockAspect) != 0)
+        showClock();
     refresh();
 }
 

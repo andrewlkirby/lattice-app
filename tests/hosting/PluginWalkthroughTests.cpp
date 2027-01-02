@@ -404,3 +404,52 @@ TEST_CASE("Walkthrough: 6c, plugins in Colundi through MTS-ESP, and the exports"
     WARN(name << ": " << w.shell->tuningMaster().statusText());
     CHECK(w.shell->tuningMaster().clients() >= 1);
 }
+
+TEST_CASE("Walkthrough: 6e, the Tuning Verifier on a real plugin", "[.walkthrough][plugins][verifier]")
+{
+    const juce::File folder(juce::SystemStats::getEnvironmentVariable("LATTICE_PLUGIN_FOLDER", {}));
+    if (!folder.isDirectory())
+    {
+        WARN("Set LATTICE_PLUGIN_FOLDER to a folder of plugins");
+        return;
+    }
+    Walk w;
+    w.engine.prepare(48000.0, 512);
+    w.shell->tuningMaster().setEnabled(true);
+    hosting::PluginSettings s;
+    s.useDefaultFolders = false;
+    s.extraFolders = {folder.getFullPathName()};
+    w.shell->plugins().setSettings(s, false);
+    w.shell->startPluginScan();
+    w.settle();
+    const auto name = juce::SystemStats::getEnvironmentVariable("LATTICE_WALKTHROUGH_PLUGIN", "Surge XT");
+    REQUIRE(insertPlugin(w, name).isValid());
+    const bool retuned = w.shell->tuningMaster().status() == mts::Master::Status::active;
+    WARN("MTS-ESP: " << w.shell->tuningMaster().statusText());
+
+    w.shell->selection().set({ui::SessionSelection::Kind::track, 0, 0});
+    REQUIRE(w.shell->commands().perform("tuning.verify"));
+    auto* view = w.shell->tuningVerifier();
+    REQUIRE(view != nullptr);
+    std::vector<float> left(512), right(512);
+    float* out[2] = {left.data(), right.data()};
+    for (const auto* tuning : {"12tet", "colundi"})
+    {
+        w.session.set().track(0).setProperty(ids::tuningId, juce::String(tuning) == "colundi" ? TuningRegistry::colundiId : "builtin.12tet", nullptr);
+        w.session.flush();
+        w.shell->pluginTunings().update();
+        view->startOrStop();
+        for (int i = 0; i < 40000 && view->verifier().isRunning(); ++i)
+        {
+            w.engine.process(out, 2, 512);
+            view->verifier().advance();
+            w.shell->jobs().waitUntilIdle(5000);
+            w.shell->jobs().deliverFinished();
+        }
+        WARN(name << ", " << tuning << ": " << view->statusText());
+        w.shot(*view, juce::String("6e-") + tuning);
+        // Without MTS-ESP the plugin plays its own notes: in tune with 12-TET, and caught with Colundi.
+        const bool inTune = view->statusText().contains("all within");
+        CHECK(inTune == (retuned || juce::String(tuning) == "12tet"));
+    }
+}

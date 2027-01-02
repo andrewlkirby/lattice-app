@@ -2,6 +2,7 @@
 // new tracks' tuning and high notes, MIDI Map's inputs, the computer keyboard's keys and range steps,
 // shortcuts saved and restored, imported and exported), and every tab opens.
 
+#include "support/HardwareSynth.h"
 #include "support/TestDevices.h"
 #include "tuning/Tet12.h"
 #include "ui/find/FindIndex.h"
@@ -345,4 +346,43 @@ TEST_CASE("Preferences snapshot: every tab, dark and light", "[.ui-snapshot]")
         }
         v->setLookAndFeel(nullptr);
     }
+}
+
+TEST_CASE("Preferences: MIDI clock goes to the outputs chosen, and EXT follows the input chosen", "[ui][prefs][clock]")
+{
+    Fixture f;
+    f.engine.midiOutputs().setBackend(std::make_unique<FakeMidiOuts>(juce::StringArray{"Drums", "Synth"}));
+    auto view = f.view();
+    view->show(PreferencesView::Page::midi);
+    auto* clock = childTitled<juce::ToggleButton>(*view, "Drums clock");
+    REQUIRE(clock != nullptr);
+    CHECK_FALSE(clock->getToggleState());
+    clock->setToggleState(true, juce::sendNotificationSync);
+    CHECK(f.engine.clockOut().ports() == juce::StringArray{"Drums"});
+    CHECK(prefs::clockOutputs(*f.props) == juce::StringArray{"Drums"});
+    clock->setToggleState(false, juce::sendNotificationSync);
+    CHECK(f.engine.clockOut().ports().isEmpty());
+
+    auto& bar = f.shell->controlBar();
+    auto& commands = f.shell->commands();
+    CHECK_FALSE(bar.externalButton().isVisible()); // nothing to follow: nothing to show
+    CHECK_FALSE(commands.isEnabled("transport.followClock"));
+    f.props->setValue(prefs::clockInputKey, "some-input");
+    f.shell->preferencesContext().midiChanged();
+    CHECK(f.engine.isFollowingClock());
+    CHECK(bar.externalButton().isVisible());
+    CHECK(bar.externalButton().isOn());
+    CHECK_FALSE(bar.tempoBox().isVisible());
+    CHECK(bar.externalTempoText() == "--");
+    const double tempo = f.session.set().tempo();
+    for (const double at : {1.0, 1.3, 1.6})
+        f.session.tapTempo(at);
+    CHECK(f.session.set().tempo() == tempo); // the other machine's counts
+
+    REQUIRE(commands.perform("transport.followClock"));
+    CHECK_FALSE(f.engine.isFollowingClock());
+    CHECK(bar.externalButton().isVisible());
+    CHECK_FALSE(bar.externalButton().isOn());
+    CHECK(bar.tempoBox().isVisible());
+    CHECK_FALSE(f.props->getBoolValue(prefs::followClockKey, true)); // remembered
 }

@@ -265,6 +265,7 @@ MainShell::MainShell(SessionController& s, AudioEngine& e, juce::PropertiesFile&
                              });
     };
     tuningActions.userTunings = userTuningsFolder();
+    tuningActions.verify = [this] { showTuningVerifier(); };
     tunings_ = std::make_unique<TuningView>(session, tunings, selected, std::move(tuningActions));
     detail = std::make_unique<DetailView>(*clip, *devices, *tunings_);
     devices->onTitleChanged = [this](const juce::String& title) { detail->setDeviceTitle(title); };
@@ -438,6 +439,7 @@ MainShell::~MainShell()
     browser->onBrowserChanged = nullptr;
     virtualPushWindow.reset();
     virtualPush.reset();
+    verifierWindow.reset();
     preferencesWindow.reset();
     findBox.reset();
     finder.reset();
@@ -493,6 +495,17 @@ void MainShell::addViewCommands()
                   .description = "Selecting a sample in the browser plays it, and an instrument preset plays a phrase.",
                   .perform = [this] { browser->setPreviewOn(!browser->isPreviewOn()); },
                   .isTicked = [this] { return browser != nullptr && browser->isPreviewOn(); }});
+    registry.add({.id = "transport.followClock",
+                  .name = "Follow External Clock",
+                  .category = "Transport",
+                  .description = "The transport follows the MIDI clock from the input with Sync on (Preferences, MIDI), or keeps the set's tempo.",
+                  .perform =
+                      [this] {
+                          settings.setValue(prefs::followClockKey, !engine.isFollowingClock());
+                          applyMidiInputs();
+                      },
+                  .isEnabled = [this] { return settings.getValue(prefs::clockInputKey).isNotEmpty(); },
+                  .isTicked = [this] { return engine.isFollowingClock(); }});
     registry.add({.id = "view.previewSync",
                   .name = "Sync Preview to the Bar",
                   .category = "View",
@@ -815,6 +828,8 @@ void MainShell::setMapMode(Mappings::Mode mode)
 void MainShell::applyMidiInputs()
 {
     engine.setRemoteInputs(prefs::remoteInputs(settings), prefs::nonTrackInputs(settings));
+    prefs::applyClock(settings, engine);
+    bar->setExternalClock(settings.getValue(prefs::clockInputKey).isNotEmpty(), engine.isFollowingClock());
 }
 
 void MainShell::changeListenerCallback(juce::ChangeBroadcaster*)
@@ -968,6 +983,11 @@ void MainShell::addTuningCommands()
                   .defaultKeys = {KeyPress('t', ModifierKeys::commandModifier | ModifierKeys::altModifier, 0)},
                   .perform = [this] { showTuningView(); },
                   .isTicked = [this] { return showDetail && detail != nullptr && detail->page() == DetailView::Page::tuning; }});
+    registry.add({.id = "tuning.verify",
+                  .name = "Tuning Verifier...",
+                  .category = "View",
+                  .description = "Plays the selected track's notes and measures whether they're really in its tuning: for hardware and plugins.",
+                  .perform = [this] { showTuningVerifier(); }});
     registry.add({.id = "tuning.load",
                   .name = "Load Tuning File...",
                   .category = "Tuning",
@@ -1017,6 +1037,36 @@ void MainShell::addTuningCommands()
 juce::File MainShell::userTuningsFolder() const
 {
     return libraryService->userLibrary().getChildFile("Tunings");
+}
+
+void MainShell::showTuningVerifier()
+{
+    if (verifierWindow == nullptr)
+    {
+        struct Window final : juce::DocumentWindow
+        {
+            explicit Window(const Theme& t) : juce::DocumentWindow("Tuning Verifier", t.surface, juce::DocumentWindow::closeButton) {}
+            void closeButtonPressed() override
+            {
+                setVisible(false);
+                if (auto* v = dynamic_cast<TuningVerifierView*>(getContentComponent()))
+                    v->verifier().stop();
+            }
+        };
+        verifierWindow = std::make_unique<Window>(theme());
+        verifierWindow->setUsingNativeTitleBar(true);
+        verifierWindow->setLookAndFeel(&lookAndFeel);
+        verifierWindow->setContentOwned(new TuningVerifierView(session, selected, jobPool), false);
+        verifierWindow->setResizable(true, false);
+        verifierWindow->centreAroundComponent(this, juce::roundToInt(theme().controlHeight * 40.0f), juce::roundToInt(theme().controlHeight * 22.0f));
+    }
+    verifierWindow->setVisible(true);
+    verifierWindow->toFront(true);
+}
+
+TuningVerifierView* MainShell::tuningVerifier() noexcept
+{
+    return verifierWindow != nullptr ? dynamic_cast<TuningVerifierView*>(verifierWindow->getContentComponent()) : nullptr;
 }
 
 void MainShell::showTuningView()
@@ -1103,6 +1153,8 @@ void MainShell::setTheme(const Theme& t)
     }
     if (virtualPushWindow != nullptr)
         virtualPushWindow->setBackgroundColour(t.surface);
+    if (verifierWindow != nullptr)
+        verifierWindow->setBackgroundColour(t.surface);
     resized(); // sizes come from the theme too
     repaint();
 }

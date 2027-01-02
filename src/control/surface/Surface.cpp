@@ -151,7 +151,9 @@ std::vector<juce::String> displayText(const DisplayFrame& frame, int lines, int 
         const int room = juce::jmax(0, characters - value.length() - 1);
         return (name.trim().substring(0, room) + " " + value).trim().substring(0, characters);
     };
-    if (frame.detail >= 0 && frame.detail < static_cast<int>(frame.cells.size()))
+    if (frame.notice.isNotEmpty())
+        out.push_back(fit(frame.notice));
+    else if (frame.detail >= 0 && frame.detail < static_cast<int>(frame.cells.size()))
     {
         const auto& d = frame.cells[static_cast<std::size_t>(frame.detail)];
         out.push_back(fit(d.caption.isNotEmpty() ? d.caption + " " + d.name : d.name));

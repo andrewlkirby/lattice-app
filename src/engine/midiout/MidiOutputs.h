@@ -53,7 +53,7 @@ public:
     (a 5-pin MIDI cable takes a millisecond per note) never holds up the others.
 
     It knows which notes sound on it, and ends them when it goes, so unplugging a track or quitting
-    leaves nothing hanging. */
+    leaves nothing hanging. The same goes for MIDI clock: it's stopped. */
 class MidiOutPort
 {
 public:
@@ -74,7 +74,8 @@ public:
     /** Not the audio thread: a whole SysEx message (F0 ... F7), sent as soon as it can be, in order
         with other SysEx. */
     void sendSysex(std::vector<std::uint8_t> message);
-    /** Any thread but the audio thread: what's queued is dropped and every sounding note ends. */
+    /** Any thread but the audio thread: what's queued is dropped, every sounding note ends, and a
+        clock that runs is stopped. */
     void endNotes() noexcept;
 
     /** Message thread: ends its notes and closes the OS's port now, though others may still hold this

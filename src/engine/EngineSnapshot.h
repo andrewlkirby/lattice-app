@@ -104,6 +104,8 @@ struct EngineSnapshot
     /** The tracks' direct path to the master is delayed by the slowest return's latency, so it
         lines up with what comes back through the returns. */
     int masterInputDelay = 0;
+    /** How much later than it's computed the mix plays, in samples: delay compensation and the master. */
+    int mixDelay = 0;
     bool reducedLatencyWhenMonitoring = false;
 
     const TrackSnapshot* findTrack(std::int64_t trackId) const noexcept

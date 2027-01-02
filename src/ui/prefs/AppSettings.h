@@ -27,6 +27,9 @@ constexpr auto shortcutsKey = "shortcuts";                  // CommandRegistry::
 constexpr auto remoteInputsKey = "midi.remoteInputs";       // inputs MIDI Map listens to, one per line
 constexpr auto nonTrackInputsKey = "midi.notTrack";         // inputs open only for Remote (Track off)
 constexpr auto midiOutputOffsetsKey = "midi.outputOffsets"; // one per line: ms, a space, the output's name
+constexpr auto clockInputKey = "midi.clockInput";           // the input whose clock the transport can follow
+constexpr auto followClockKey = "midi.followClock";         // bool: it does (EXT in the control bar)
+constexpr auto clockOutputsKey = "midi.clockOutputs";       // outputs that get MIDI clock, one name per line
 constexpr auto noteKeysKey = "keyboard.noteKeys";           // the computer keyboard's 17 note keys
 constexpr auto pageKeyPrefix = "keyboard.page.";            // + a tuning ID: its range step
 constexpr auto userThemeKey = "theme.userFile";             // a JSON theme chosen from the Themes folder
@@ -97,7 +100,11 @@ void setRemoteInput(juce::PropertiesFile& settings, const juce::String& identifi
 /** Each MIDI output's offset (MidiOutputs::setOffsetMs): applying those saved, and changing one. */
 void applyMidiOutputOffsets(const juce::PropertiesFile& settings, AudioEngine& engine);
 void setMidiOutputOffset(juce::PropertiesFile& settings, AudioEngine& engine, const juce::String& name, double ms);
-/** Inputs open for Remote only: their notes don't reach the tracks. */
+/** MIDI clock (docs/07-m6-plugins-external.md, 6e): applying what's saved, and the outputs that get it. */
+void applyClock(const juce::PropertiesFile& settings, AudioEngine& engine);
+juce::StringArray clockOutputs(const juce::PropertiesFile& settings);
+void setClockOutput(juce::PropertiesFile& settings, const juce::String& name, bool on);
+/** Inputs open for Remote or Sync only: their notes don't reach the tracks. */
 juce::StringArray nonTrackInputs(const juce::PropertiesFile& settings);
 void setNonTrackInput(juce::PropertiesFile& settings, const juce::String& identifier, bool on);
 

@@ -61,6 +61,8 @@ struct DisplayFrame
     juce::String message{};             // in the middle when no cell has anything ("No devices")
     std::vector<DisplayList> lists{};   // left to right, in place of the cells (Browse)
 
+    juce::String notice{};              // over everything for a moment (the external clock's state)
+
     bool operator==(const DisplayFrame&) const = default;
 };
 

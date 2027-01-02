@@ -134,6 +134,19 @@ private:
     /** The tempo encoder (docs/06-m5-controllers.md, "Global controls"). */
     void turnTempo(int steps);
     void listenToFeed();
+    /** Says on the display, for a moment, how following the external clock goes. */
+    void showClock();
+    juce::String clockText() const;
+    struct NoticeEnd final : juce::Timer
+    {
+        explicit NoticeEnd(SurfaceController& o) : owner(o) {}
+        void timerCallback() override
+        {
+            stopTimer();
+            owner.later();
+        }
+        SurfaceController& owner;
+    };
     void publishPadMap();
 
     void engineStateChanged(std::uint32_t aspects) override;
@@ -183,6 +196,7 @@ private:
     SurfaceText shownText;
     bool shownAnyText = false;
     std::uint32_t listened = 0; // the feed's aspects listened to
+    NoticeEnd noticeEnd{*this}; // runs while the clock's notice shows
     std::size_t active = 0;
     std::size_t knob = static_cast<std::size_t>(-1); // the encoder mode (none: -1)
     std::vector<ButtonId> held;

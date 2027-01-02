@@ -14,7 +14,8 @@ namespace
 bool sameTransport(const TransportState& a, const TransportState& b)
 {
     return a.playing == b.playing && a.sessionRecord == b.sessionRecord && a.stopAllQueued == b.stopAllQueued &&
-           a.timeSigNum == b.timeSigNum && a.timeSigDen == b.timeSigDen && a.beat == b.beat && a.tempo == b.tempo;
+           a.timeSigNum == b.timeSigNum && a.timeSigDen == b.timeSigDen && a.beat == b.beat && a.tempo == b.tempo &&
+           a.sync == b.sync && a.syncTempo == b.syncTempo;
 }
 
 bool samePlay(const TrackPlayState& a, const TrackPlayState& b)
@@ -176,6 +177,8 @@ std::uint32_t EngineStateFeed::tickBody(double nowSeconds)
     const auto t = session.transport();
     if (!sameTransport(t, transportState) || tickCount == 1)
         changed |= transportAspect;
+    if (t.sync != transportState.sync)
+        changed |= clockAspect;
     transportState = t;
 
     // Slots and play states. A different number of tracks or scenes counts as a change of all.

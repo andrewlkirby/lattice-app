@@ -580,3 +580,27 @@ TEST_CASE("Device and Mix modes on every candidate device: usable, and nothing a
         CHECK(f.controller->modeKind() == ModeKind::session);
     }
 }
+
+TEST_CASE("The display says for a moment how following an external clock goes, and the tempo encoder leaves the set's tempo", "[control][clock]")
+{
+    Fixture f;
+    std::vector<float> left(512), right(512);
+    float* out[2] = {left.data(), right.data()};
+    f.engine.prepare(48000.0, 512);
+    f.engine.process(out, 2, 512);
+    f.feed.tick(1.0);
+    f.refresh();
+    CHECK(f.controller->shownDisplay().notice.isEmpty());
+    f.engine.setClockInput("clock");
+    f.engine.process(out, 2, 512);
+    f.feed.tick(2.0);
+    f.refresh();
+    CHECK(f.controller->shownDisplay().notice == "External clock: none coming in");
+    CHECK(displayText(f.controller->shownDisplay(), 3, 40)[0] == "External clock: none coming in");
+    const double tempo = f.session.set().tempo();
+    f.controller->handle(SurfaceInput::tempoTurn(3));
+    CHECK(f.session.set().tempo() == tempo);
+    f.engine.setClockInput({});
+    f.controller->handle(SurfaceInput::tempoTurn(3));
+    CHECK(f.session.set().tempo() == tempo + 3.0);
+}

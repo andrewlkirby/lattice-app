@@ -497,3 +497,47 @@ TEST_CASE("Tuning view snapshot: in every theme at 100% and 200%", "[.ui-snapsho
     juce::PNGImageFormat png;
     REQUIRE(png.writeImageToStream(image, out));
 }
+
+TEST_CASE("Tuning Verifier window: checks the selected track, and says and copies what it found", "[ui][verifier]")
+{
+    TuningRegistry tunings;
+    AudioEngine engine;
+    SessionController session{engine, tunings, lattice::test::testRegistry()};
+    session.newSet(1, 1);
+    session.set().track(0).setProperty(ids::tuningId, TuningRegistry::colundiId, nullptr);
+    engine.prepare(48000.0, 512);
+    session.flush();
+    SessionSelectionModel selection;
+    JobPool jobs(1);
+    LatticeLookAndFeel laf;
+    TuningVerifierView view(session, selection, jobs);
+    view.setLookAndFeel(&laf);
+    view.setSize(820, 440);
+
+    selection.set({.kind = SessionSelection::Kind::track, .track = 0});
+    view.startOrStop();
+    REQUIRE(view.verifier().isRunning());
+    CHECK(view.statusText().startsWith("Listening"));
+    std::vector<float> left(512), right(512);
+    float* out[2] = {left.data(), right.data()};
+    for (int i = 0; i < 20000 && view.verifier().isRunning(); ++i)
+    {
+        engine.process(out, 2, 512);
+        view.verifier().advance();
+        jobs.waitUntilIdle(5000);
+        jobs.deliverFinished();
+    }
+    REQUIRE_FALSE(view.verifier().isRunning());
+    INFO(view.statusText());
+    CHECK(view.statusText().contains("all within 3.0 cents"));
+    CHECK(view.statusText().contains("Bends are right."));
+    CHECK(view.rowText(0).startsWith("#36"));
+    CHECK(view.rowText(0).contains("cents"));
+    CHECK(juce::StringArray::fromLines(view.tableText().trimEnd()).size() == static_cast<int>(view.verifier().notes().size()) + 1);
+    CHECK(view.createComponentSnapshot(view.getLocalBounds()).isValid());
+
+    session.set().removeDevice(LiveSet::chainOf(session.set().track(0)).getChild(0));
+    view.startOrStop();
+    CHECK(view.statusText().contains("no instrument"));
+    view.setLookAndFeel(nullptr);
+}

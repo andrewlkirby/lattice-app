@@ -65,6 +65,8 @@ public:
                            std::function<void(const juce::File&)>)>
             chooseSaveFile;
         juce::File userTunings; // where copies are saved
+        /** Opens the Tuning Verifier. */
+        std::function<void()> verify = {};
     };
 
     TuningView(SessionController& session, TuningRegistry& tunings, SessionSelectionModel& selection, Actions actions);
@@ -210,7 +212,7 @@ private:
     std::unique_ptr<TrackTuningControls> controls;
     juce::TextButton duplicateBtn{"Duplicate"}, editBtn{"Edit"}, loadBtn{"Load File..."}, saveBtn{"Save"}, discardBtn{"Discard"};
     juce::TextButton shiftBtn{"Shift..."}, multiplyBtn{"Multiply..."}, keepSelectedBtn{"Keep Selected"},
-        keepAnchorsBtn{"Keep Anchors"}, copyBtn{"Copy"}, exportBtn{"Export..."};
+        keepAnchorsBtn{"Keep Anchors"}, copyBtn{"Copy"}, exportBtn{"Export..."}, verifyBtn{"Verify..."};
     juce::TextEditor filterBox, nameBox;
     Toggle anchorsToggle{"Anchors"}, playableToggle{"Playable"};
     std::unique_ptr<NumberBox> periodBox, pageBox;

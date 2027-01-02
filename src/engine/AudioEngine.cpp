@@ -12,7 +12,10 @@
 namespace lattice
 {
 
-AudioEngine::AudioEngine() = default;
+AudioEngine::AudioEngine()
+{
+    sessionProcessor.setClocks(&clockSender, &clockFollower);
+}
 
 std::vector<std::uint64_t> AudioEngine::workerBusyNanoseconds() const
 {
@@ -292,6 +295,16 @@ void AudioEngine::process(float* const* outputs, int numOutputs, int numSamples,
     placeLiveInput(numLive, numSamples, callbackSeconds >= 0.0 ? reference : -1.0);
     int nextLive = 0;
 
+    // The external clock, if the transport follows one. Following anew starts from nothing known.
+    const bool follow = followClock.load(std::memory_order_acquire);
+    if (!follow)
+        clockFollower.reset();
+    ClockMessage clockMessage;
+    while (clockQueue.pop(clockMessage))
+        if (follow)
+            clockFollower.receive(clockMessage);
+    sessionProcessor.setFollowing(follow);
+
     LiveIo io;
     io.inputs = inputPointers.data();
     io.numInputs = static_cast<int>(inputPointers.size());
@@ -470,6 +483,7 @@ void AudioEngine::audioDeviceAboutToStart(juce::AudioIODevice* device)
 void AudioEngine::audioDeviceStopped()
 {
     midiOuts.endAllNotes(); // no callback will end them
+    clockSender.audioStopped();
 }
 
 std::uint8_t AudioEngine::midiSourceFor(const juce::String& inputIdentifier)
@@ -512,6 +526,16 @@ bool AudioEngine::isSurfaceInput(const juce::String& inputIdentifier) const
     return surfaces.contains(inputIdentifier);
 }
 
+void AudioEngine::setClockInput(const juce::String& inputIdentifier)
+{
+    RT_ASSERT_NOT_AUDIO_THREAD();
+    const std::scoped_lock lock(remoteLock);
+    if (inputIdentifier == clockInput)
+        return;
+    clockInput = inputIdentifier;
+    followClock.store(inputIdentifier.isNotEmpty(), std::memory_order_release);
+}
+
 void AudioEngine::handleIncomingMidiMessage(juce::MidiInput* input, const juce::MidiMessage& message)
 {
     if (input != nullptr)
@@ -523,9 +547,21 @@ void AudioEngine::handleIncomingMidiMessage(juce::MidiInput* input, const juce::
     }
 }
 
-void AudioEngine::receiveMidi(const juce::String& id, const juce::MidiMessage& message)
+void AudioEngine::receiveMidi(const juce::String& id, const juce::MidiMessage& message, double clockSeconds)
 {
     // A MIDI thread, not the audio thread: a short lock is fine here.
+    const double now = clockSeconds >= 0.0 ? clockSeconds : MidiInputQueue::nowSeconds();
+    if (ClockMessage clock; message.getRawDataSize() > 0 && ClockMessage::fromMidi(message.getRawData(), message.getRawDataSize(), now, clock))
+    {
+        // For the transport, if it follows this input, and for nothing else. A tick isn't
+        // activity: it would keep everything that polls the engine awake.
+        const std::scoped_lock lock(remoteLock);
+        if (id == clockInput && clockQueue.push(clock) && clock.type != ClockMessage::Type::tick)
+            noteActivity();
+        return;
+    }
+    if (message.getRawDataSize() == 1 && message.getRawData()[0] >= 0xf8)
+        return; // active sensing and reset: nothing for a track
     bool forTracks = true;
     {
         const std::scoped_lock lock(remoteLock);

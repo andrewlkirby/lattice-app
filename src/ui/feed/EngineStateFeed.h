@@ -40,6 +40,7 @@ public:
         loadAspect = 1u << 4,      // the audio callback's load and dropouts (every loadIntervalSeconds)
         devicesAspect = 1u << 5,   // a watched device's readout (gain reduction, spectrum)
         previewAspect = 1u << 6,   // the browser's preview: playing or not, and where
+        clockAspect = 1u << 7,     // the external clock: followed or not, found or lost
         allAspects = 0xffffffffu
     };
 

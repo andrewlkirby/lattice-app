@@ -289,6 +289,10 @@ add_library(lattice_core STATIC
     src/engine/TrackProcessor.cpp
     src/engine/WorkerPool.cpp
     src/engine/Transport.cpp
+    src/engine/clock/ClockFollower.cpp
+    src/engine/clock/ClockSender.cpp
+    src/tools/PitchDetector.cpp
+    src/tools/TuningVerifier.cpp
     src/engine/midiout/HardwareOut.cpp
     src/engine/midiout/HardwareProfile.cpp
     src/engine/midiout/MidiOutputs.cpp
@@ -450,6 +454,7 @@ add_library(lattice_ui STATIC
     src/ui/theme/Theme.cpp
     src/ui/tuning/TrackTuningControls.cpp
     src/ui/tuning/TuningDraft.cpp
+    src/ui/tuning/TuningVerifierView.cpp
     src/ui/tuning/TuningView.cpp
     src/ui/widgets/Accessible.cpp
     src/ui/widgets/BoundControl.cpp

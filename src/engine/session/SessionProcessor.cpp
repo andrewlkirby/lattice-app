@@ -284,6 +284,10 @@ void SessionProcessor::process(const EngineSnapshot* snapshot, const EngineComma
         syncWithSnapshot(*snapshot, s0);
     globalQuantization = snapshot->globalQuantization;
 
+    const double chunkSeconds = io != nullptr ? io->chunkSeconds : static_cast<double>(s0) / sampleRate;
+    heardSeconds = chunkSeconds + (io != nullptr ? io->outputSeconds : 0.0) + snapshot->mixDelay / sampleRate;
+    followClock(*snapshot, s0, chunkSeconds);
+
     for (int i = 0; i < numCommands; ++i)
         applyCommand(*snapshot, commands[i], s0);
 
@@ -313,6 +317,8 @@ void SessionProcessor::process(const EngineSnapshot* snapshot, const EngineComma
     freeRunningBeat = time.beatAtStart + numSamples / time.samplesPerBeat;
 
     // Walk the chunk from one scheduled action to the next.
+    if (clockOut != nullptr)
+        clockOut->beginChunk(s0, heardSeconds, sampleRate);
     std::int64_t cur = s0;
     for (int guard = 0; guard < 4096; ++guard)
     {
@@ -331,12 +337,17 @@ void SessionProcessor::process(const EngineSnapshot* snapshot, const EngineComma
             metronome.render(clock, cur, boundary, s0, metronomeBuffer.data(), snapshot->metronomeGain);
         else
             metronome.silence();
+        if (clockOut != nullptr)
+            clockOut->render(clock, cur, boundary);
 
         if (boundary >= s1)
             break;
         fireDue(*snapshot, boundary);
         cur = boundary;
     }
+
+    if (clockOut != nullptr)
+        clockOut->endChunk();
 
     // Instruments, effects, mixer, returns, master chain.
     renderMix(*snapshot, time, numSamples, left, right, pool);
@@ -382,7 +393,8 @@ void SessionProcessor::syncWithSnapshot(const EngineSnapshot& snapshot, std::int
     // scene's tempo isn't undone by a snapshot built before the model caught up with it.
     if (snapshot.tempo != lastSnapshotTempo)
     {
-        clock.setTempo(snapshot.tempo, sample);
+        if (!following)
+            clock.setTempo(snapshot.tempo, sample);
         lastSnapshotTempo = snapshot.tempo;
     }
     if (snapshot.timeSigNum != lastSnapshotSigNum || snapshot.timeSigDen != lastSnapshotSigDen)
@@ -423,10 +435,113 @@ void SessionProcessor::syncWithSnapshot(const EngineSnapshot& snapshot, std::int
     }
 }
 
-void SessionProcessor::ensurePlaying(std::int64_t sample) noexcept
+bool SessionProcessor::ensurePlaying(std::int64_t sample, double stoppedBeat) noexcept
 {
-    if (!clock.isPlaying())
-        clock.start(sample, 0.0); // launching while stopped starts the transport at bar 1
+    if (clock.isPlaying())
+        return false;
+    if (isClockRunning()) // join the other machine where it is
+    {
+        clock.start(sample, std::max(0.0, clockIn->beatAt(heardSeconds)));
+        return false;
+    }
+    clock.start(sample, stoppedBeat); // launching while stopped starts the transport at bar 1
+    return true;
+}
+
+// --- Following an external clock ----------------------------------------------------------------------
+
+void SessionProcessor::followClock(const EngineSnapshot& snapshot, std::int64_t sample, double nowSeconds) noexcept
+{
+    // Steering changes the tempo devices see, and a delay or an LFO that follows it would waver with
+    // every small correction. So the tempo is left exactly alone until the external clock's really
+    // differs, or the two are audibly apart.
+    constexpr double tempoTolerance = 0.0005; // 0.06 BPM at 120
+    constexpr double steerFrom = 0.001, steerUntil = 0.0002; // seconds apart
+    constexpr double most = 0.2;                             // of the tempo, to catch up with
+
+    syncState = following && clockIn != nullptr ? clockIn->state(nowSeconds) : ClockSyncState::off;
+    if (syncState == ClockSyncState::off)
+    {
+        if (wasFollowing)
+        {
+            clock.setTempo(snapshot.tempo, sample); // the set's own again
+            for (const auto& t : snapshot.tracks)
+                t.processor->session().resumeClipId = 0;
+        }
+        wasFollowing = false;
+        followedTempo = 0.0;
+        return;
+    }
+    wasFollowing = true;
+
+    if (const double tempo = clockIn->tempo(); tempo > 0.0)
+    {
+        if (std::abs(tempo - followedTempo) > tempoTolerance * tempo)
+            followedTempo = tempo;
+        if (!clock.isPlaying() || !clockIn->isRunning())
+            clock.setTempo(followedTempo, sample);
+    }
+
+    if (clockIn->takeStopped() && clock.isPlaying())
+    {
+        for (const auto& t : snapshot.tracks)
+        {
+            auto& st = t.processor->session();
+            st.resumeClipId = st.player.isActive() ? st.player.clipId() : 0;
+        }
+        stopAllNow(snapshot, sample);
+        clock.stop(sample);
+        pendingScene = {};
+    }
+    if (clockIn->takeStarted())
+        restartWithClock(snapshot, sample);
+
+    if (!clock.isPlaying() || !isClockRunning())
+        return;
+    double apart = clockIn->beatAt(heardSeconds) - clock.beatAt(sample); // beats; positive: we're behind
+    if (std::abs(apart) > 1.0)
+    {
+        // Not a clock we started with (the audio stopped for a while): in step is all there is.
+        clockIn->shift(-std::round(apart));
+        apart -= std::round(apart);
+    }
+    const double seconds = std::abs(apart) * 60.0 / followedTempo;
+    catchingUp = seconds > (catchingUp ? steerUntil : steerFrom);
+    // The further apart, the quicker: most of it goes within half a beat, the last of it gently.
+    const double rate = 0.25 + 1.75 * std::min(1.0, std::abs(apart) * 100.0);
+    const double wanted = catchingUp ? followedTempo * (1.0 + std::clamp(apart * rate, -most, most)) : followedTempo;
+    if (!catchingUp || std::abs(wanted - clock.tempo()) > tempoTolerance * 0.5 * followedTempo)
+        clock.setTempo(wanted, sample);
+}
+
+void SessionProcessor::restartWithClock(const EngineSnapshot& snapshot, std::int64_t sample) noexcept
+{
+    // What plays, waits to, or played when the clock stopped goes along, from the top.
+    const double beat = clockIn->startBeat();
+    for (const auto& t : snapshot.tracks)
+    {
+        auto& st = t.processor->session();
+        TrackSessionState::Pending p;
+        p.kind = Queued::Launch;
+        p.beat = beat;
+        if (st.pending.kind == Queued::Launch)
+            p.clipId = st.pending.clipId;
+        else if (st.pending.kind == Queued::Record)
+            p = st.pending;
+        else
+            p.clipId = st.player.isActive() ? st.player.clipId() : st.resumeClipId;
+        p.beat = beat;
+        p.scene = t.sceneOfClip(p.clipId);
+        st.pending = {}; // replaced, not cancelled: a recording that waited still does
+        stopTrack(t, sample);
+        st.resumeClipId = 0;
+        if (p.scene >= 0)
+            st.pending = p;
+    }
+    stopAllBeat = never;
+    clock.stop(sample);
+    clock.start(sample, beat);
+    catchingUp = true;
 }
 
 double SessionProcessor::quantizedBeat(Quantization q, double beat) const noexcept
@@ -521,8 +636,7 @@ void SessionProcessor::applyCommand(const EngineSnapshot& snapshot, const Engine
             }
         }
 
-        const bool wasStopped = !clock.isPlaying();
-        ensurePlaying(sample);
+        const bool wasStopped = ensurePlaying(sample);
         TrackSessionState::Pending p;
         p.kind = Queued::Launch;
         p.clipId = clip.id;
@@ -561,8 +675,7 @@ void SessionProcessor::applyCommand(const EngineSnapshot& snapshot, const Engine
         if (!anyClip && !clock.isPlaying())
             return;
 
-        const bool wasStopped = !clock.isPlaying();
-        ensurePlaying(sample);
+        const bool wasStopped = ensurePlaying(sample);
         const double beat = clock.beatAt(sample);
         const double sceneBeat = wasStopped ? 0.0 : quantizedBeat(Quantization::Global, beat);
 
@@ -627,13 +740,11 @@ void SessionProcessor::applyCommand(const EngineSnapshot& snapshot, const Engine
     }
 
     case CommandType::Play:
-        if (!clock.isPlaying())
-            clock.start(sample, 0.0);
+        ensurePlaying(sample);
         return;
 
     case CommandType::Continue:
-        if (!clock.isPlaying())
-            clock.start(sample, clock.stoppedBeat());
+        ensurePlaying(sample, clock.stoppedBeat());
         return;
 
     case CommandType::Stop:
@@ -645,6 +756,8 @@ void SessionProcessor::applyCommand(const EngineSnapshot& snapshot, const Engine
         else
         {
             clock.rewind();
+            for (const auto& t : snapshot.tracks)
+                t.processor->session().resumeClipId = 0;
         }
         pendingScene = {};
         stopAllBeat = never;
@@ -657,8 +770,7 @@ void SessionProcessor::applyCommand(const EngineSnapshot& snapshot, const Engine
         const auto* slot = slotOf(*track);
         if (slot == nullptr || slot->clip == nullptr || slot->clip->id != command.clipId)
             return;
-        const bool wasStopped = !clock.isPlaying();
-        ensurePlaying(sample);
+        const bool wasStopped = ensurePlaying(sample);
         TrackSessionState::Pending p;
         p.kind = Queued::Record;
         p.clipId = command.clipId;
@@ -709,6 +821,19 @@ void SessionProcessor::applyCommand(const EngineSnapshot& snapshot, const Engine
         m.bytes[0] = noteOn;
         m.bytes[1] = static_cast<std::uint8_t>(command.value);
         m.bytes[2] = static_cast<std::uint8_t>(juce::jlimit(0, 127, static_cast<int>(command.scene)));
+        m.size = 3;
+        track->processor->events().add(sample, m);
+        return;
+    }
+
+    case CommandType::PreviewBend:
+    {
+        if (track == nullptr || track->isGroup || command.value > 16383)
+            return;
+        TimedMidi m;
+        m.bytes[0] = 0xe0;
+        m.bytes[1] = static_cast<std::uint8_t>(command.value & 0x7f);
+        m.bytes[2] = static_cast<std::uint8_t>(command.value >> 7);
         m.size = 3;
         track->processor->events().add(sample, m);
         return;
@@ -838,7 +963,7 @@ void SessionProcessor::fireDue(const EngineSnapshot& snapshot, std::int64_t samp
         {
             const auto change = pendingScene;
             pendingScene = {};
-            if (change.tempo > 0.0)
+            if (change.tempo > 0.0 && !following) // the external clock's tempo counts
             {
                 clock.setTempo(change.tempo, sample);
                 EngineEvent e;
@@ -1185,6 +1310,8 @@ void SessionProcessor::publish(const EngineSnapshot& snapshot) noexcept
     ts.tempo = clock.tempo();
     ts.barOrigin = clock.barGridOrigin();
     ts.sample = now;
+    ts.sync = syncState;
+    ts.syncTempo = syncState != ClockSyncState::off ? followedTempo : 0.0;
     published.store(ts);
 }
 

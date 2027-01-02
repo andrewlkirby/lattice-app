@@ -49,6 +49,11 @@ public:
         juce::Colour background, text, dim, track, accent, selected;
     };
     static Colours coloursFor(const ui::Theme& theme);
+
+private:
+    /** Everything but the notice. */
+    static void drawFrame(juce::Graphics& g, const DisplayFrame& frame, juce::Rectangle<float> bounds, int across,
+                          const ui::Theme& theme);
 };
 
 } // namespace lattice::control

@@ -63,6 +63,14 @@ public:
     /** The computer keyboard whose state the bar shows and switches (may be null). */
     void setComputerKeyboard(ComputerKeyboardInput* keyboard);
 
+    /** An external clock can be followed (an input has Sync on), and is. While it is, the tempo shown
+        is the clock's. */
+    void setExternalClock(bool available, bool followed);
+    Toggle& externalButton() noexcept { return external; }
+    /** What's shown in the tempo's place while following: the clock's tempo, or dashes with none. */
+    juce::String externalTempoText() const { return externalTempo.getText(); }
+    NumberBox& tempoBox() noexcept { return *tempo; }
+
     juce::String positionText() const { return position.getText(); }
     juce::String keyboardText() const { return keyboardInfo.getText(); }
     Toggle& playButton() noexcept { return play; }
@@ -79,6 +87,7 @@ public:
 private:
     void engineStateChanged(std::uint32_t aspects) override;
     void refreshKeyboard();
+    void refreshClock();
 
     SessionController& session;
     CommandRegistry& commands;
@@ -87,6 +96,8 @@ private:
     CommandButton tap;
     std::unique_ptr<NumberBox> tempo, signatureTop, signatureBottom, quantization;
     std::unique_ptr<Toggle> metronome;
+    Toggle external{"EXT", Toggle::Role::accent};
+    juce::Label externalTempo;
     juce::Label position;
     Toggle play{juce::String::fromUTF8("\xe2\x96\xb6"), Toggle::Role::play};       // ▶
     CommandButton stop;                                                          // ■

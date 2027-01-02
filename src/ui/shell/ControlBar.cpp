@@ -153,6 +153,16 @@ ControlBar::ControlBar(SessionController& s, CommandRegistry& registry, EngineSt
                                                            metronome.get(), &tap})
         addAndMakeVisible(*c);
 
+    external.setTitle("External Clock");
+    external.getProperties().set("commandId", "transport.followClock");
+    external.setClickingTogglesState(false);
+    external.setMouseClickGrabsKeyboardFocus(false);
+    external.onClick = [this] { commands.perform("transport.followClock"); };
+    addChildComponent(external);
+    externalTempo.setTitle("External Tempo");
+    externalTempo.setJustificationType(juce::Justification::centred);
+    addChildComponent(externalTempo);
+
     position.setTitle("Position");
     position.setHelpText("Where the transport is: bar, beat, sixteenth.");
     position.setJustificationType(juce::Justification::centred);
@@ -201,6 +211,37 @@ ControlBar::ControlBar(SessionController& s, CommandRegistry& registry, EngineSt
     engineStateChanged(EngineStateFeed::transportAspect | EngineStateFeed::loadAspect);
 }
 
+void ControlBar::setExternalClock(bool available, bool followed)
+{
+    external.setToggleState(followed, juce::dontSendNotification);
+    tempo->setVisible(!followed);
+    tap.setEnabled(!followed);
+    externalTempo.setVisible(followed);
+    if (external.isVisible() != available)
+    {
+        external.setVisible(available);
+        resized();
+    }
+    refreshClock();
+}
+
+void ControlBar::refreshClock()
+{
+    const auto& t = feed.transport();
+    const bool locked = t.sync == ClockSyncState::locked && t.syncTempo > 0.0;
+    const auto text = locked ? juce::String(t.syncTempo, 1) : juce::String("--");
+    if (text != externalTempo.getText())
+        externalTempo.setText(text, juce::dontSendNotification);
+    const juce::String status = !externalTempo.isVisible() ? "Follow the MIDI clock from the input with Sync on (Preferences > MIDI)."
+                                : locked                   ? "Following the external clock. Click for the set's own tempo."
+                                : t.sync == ClockSyncState::locking
+                                    ? "A clock is coming in; working out its tempo."
+                                    : "No clock is coming in from the input with Sync on.";
+    external.setTooltip(status);
+    external.setHelpText(status);
+    externalTempo.setTooltip(status);
+}
+
 ControlBar::~ControlBar()
 {
     feed.removeListener(this);
@@ -246,6 +287,8 @@ void ControlBar::engineStateChanged(std::uint32_t aspects)
     if ((aspects & EngineStateFeed::transportAspect) != 0)
     {
         const auto& t = feed.transport();
+        if (externalTempo.isVisible())
+            refreshClock();
         play.setToggleState(t.playing, juce::dontSendNotification);
         record.setToggleState(t.sessionRecord, juce::dontSendNotification);
         const auto p = Transport::positionOf(t.beat, t.barOrigin, t.barOriginIndex, t.timeSigNum, t.timeSigDen);
@@ -270,6 +313,7 @@ void ControlBar::paint(juce::Graphics& g)
     g.setColour(t.border);
     g.fillRect(getLocalBounds().removeFromBottom(1));
     position.setColour(juce::Label::textColourId, t.text);
+    externalTempo.setColour(juce::Label::textColourId, t.text);
     keyboardInfo.setColour(juce::Label::textColourId, keyboardInfo.isEnabled() ? t.textDim : t.textDisabled);
 }
 
@@ -285,7 +329,10 @@ void ControlBar::resized()
         area.removeFromLeft(after);
     };
     place(tap, h * 2, gap);
-    place(*tempo, h * 3, group);
+    place(*tempo, h * 3, external.isVisible() ? gap : group);
+    externalTempo.setBounds(tempo->getBounds());
+    if (external.isVisible())
+        place(external, h * 2, group);
     place(*signatureTop, h + h / 2, gap / 2);
     place(*signatureBottom, h + h / 2, group);
     place(*metronome, h * 2 + h / 2, gap);

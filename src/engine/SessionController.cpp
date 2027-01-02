@@ -309,6 +309,17 @@ void SessionController::previewNote(int trackIndex, int pitch, int velocity)
         previews.emplace_back(id, pitch);
 }
 
+void SessionController::previewBend(int trackIndex, int wheel)
+{
+    if (trackIndex < 0 || trackIndex >= liveSet.numTracks())
+        return;
+    EngineCommand c;
+    c.type = CommandType::PreviewBend;
+    c.trackId = trackIdOf(trackIndex);
+    c.value = static_cast<std::uint64_t>(juce::jlimit(0, 16383, wheel));
+    send(c);
+}
+
 void SessionController::endPreviews()
 {
     for (const auto& [id, pitch] : std::exchange(previews, {}))
@@ -426,6 +437,8 @@ void SessionController::beginEdit(const juce::String& action, const juce::ValueT
 
 void SessionController::tapTempo(double nowSeconds)
 {
+    if (engine.isFollowingClock())
+        return; // the other machine's tempo counts
     if (nowSeconds < 0.0)
         nowSeconds = juce::Time::getMillisecondCounterHiRes() * 0.001;
     if (!taps.empty() && nowSeconds - taps.back() > 2.0)

@@ -62,7 +62,7 @@ public:
         std::function<void(const Theme&)> setTheme = {};
         std::function<const Theme&()> theme = {};
         std::function<void()> keyboardChanged = {}; // the note keys or a range step changed
-        std::function<void()> midiChanged = {};     // an input's Track or Remote switch changed
+        std::function<void()> midiChanged = {};     // an input's or output's switch changed
         std::function<void()> controllersChanged = {}; // Virtual Push's settings changed
         std::function<void(std::function<void(const juce::File&)>)> chooseFolder = {};
         /** A file to import (save false) or export to. */

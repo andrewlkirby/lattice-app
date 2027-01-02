@@ -101,6 +101,7 @@ void TrackProcessor::collectGarbage()
 {
     chains.collect();
     trackTuning.collectGarbage();
+    captures.collect();
 }
 
 std::array<float, 2> TrackProcessor::takePeaks() noexcept
@@ -230,7 +231,8 @@ void TrackProcessor::renderChain(int numSamples, const DeviceTimeInfo& blockTime
         else
             std::fill_n(chainChannels[ch], numSamples, 0.0f);
     }
-    const bool wantTap = tapWanted.load(std::memory_order_relaxed);
+    const bool capture = capturing.load(std::memory_order_acquire);
+    const bool wantTap = capture || tapWanted.load(std::memory_order_relaxed);
     MidiBlock toHardware = midiInput; // what its MIDI effects leave of it, if it has any
     if (activeChain != nullptr && activeChain->object != nullptr)
     {
@@ -243,6 +245,13 @@ void TrackProcessor::renderChain(int numSamples, const DeviceTimeInfo& blockTime
     {
         for (int ch = 0; ch < 2; ++ch)
             std::copy_n(chainChannels[ch], numSamples, tapChannels[ch]);
+    }
+
+    if (capture)
+    {
+        const RtShared<AudioCaptureTarget>::ReadScope scope(captures);
+        if (const auto* target = scope.get())
+            target->audio->write(tapChannels[0], tapChannels[1], numSamples);
     }
 
     // With no instrument, the MIDI goes to the track's MIDI output.
@@ -291,6 +300,12 @@ void TrackProcessor::renderChain(int numSamples, const DeviceTimeInfo& blockTime
         }
     }
     compensationFade = std::min(fade + numSamples, compensationFadeLength);
+}
+
+void TrackProcessor::setCapture(std::shared_ptr<AudioCapture> audio)
+{
+    capturing.store(audio != nullptr, std::memory_order_release);
+    captures.publish(audio != nullptr ? std::make_shared<const AudioCaptureTarget>(AudioCaptureTarget{std::move(audio)}) : nullptr);
 }
 
 void TrackProcessor::clearGroupInput(int numSamples) noexcept
