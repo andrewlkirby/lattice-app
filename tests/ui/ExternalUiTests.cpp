@@ -63,7 +63,9 @@ TEST_CASE("MIDI To: chooses a port and channel, with undo, and warns when notes 
     auto c = f.controls();
     CHECK(c->portBox()->choicesMenu().getNumItems() == 2); // none, Synth; not the surface's
     CHECK_FALSE(c->profileButton().isEnabled());
+    CHECK_FALSE(c->isWatching()); // most tracks send nowhere: a timer each would cost an idle window more than the rest
     c->portBox()->binding().setValue(1.0f);
+    CHECK(c->isWatching());
     f.session.flush();
     CHECK(f.track()[ids::midiOutput].toString() == "Synth");
     REQUIRE(f.session.processorForTrack(0)->midiOut().isConnected());
@@ -98,6 +100,7 @@ TEST_CASE("MIDI To: chooses a port and channel, with undo, and warns when notes 
     }
     f.session.flush();
     CHECK(f.track()[ids::midiOutput].toString().isEmpty());
+    CHECK_FALSE(c->isWatching());
     c->setLookAndFeel(nullptr);
 }
 

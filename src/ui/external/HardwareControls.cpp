@@ -282,7 +282,6 @@ HardwareControls::HardwareControls(SessionController& s, AudioEngine& e, Hardwar
     engine.midiOutputs().addListener(this);
     route.node.addListener(this);
     refresh();
-    startTimer(500);
 }
 
 HardwareControls::~HardwareControls()
@@ -346,6 +345,12 @@ void HardwareControls::refresh()
     else if (++quietChecks > 20) // ten seconds without one
         unreachable = 0;
     const bool routed = route.node[route.port].toString().isNotEmpty();
+    // Only notes that are sent can miss. A mixer has a strip for every track, and most send nowhere:
+    // a timer each would be most of what an idle window costs.
+    if (!routed)
+        stopTimer();
+    else if (!isTimerRunning())
+        startTimer(500);
     const auto p = route.profile();
     channel->setEnabled(routed && p.method != RetuneMethod::perNote);
     profile.setEnabled(routed);

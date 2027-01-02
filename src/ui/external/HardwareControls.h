@@ -95,8 +95,10 @@ public:
     NumberBox* channelBox() noexcept { return channel.get(); }
     juce::TextButton& profileButton() noexcept { return profile; }
     const juce::String& warningText() const noexcept { return warning; }
-    /** Reads the warning again now (otherwise twice a second). */
+    /** Reads the warning again now (otherwise twice a second, while there's an output). */
     void refresh();
+    /** Tests: whether it looks for warnings by itself (it costs idle CPU). */
+    bool isWatching() const noexcept { return isTimerRunning(); }
 
     void paintOverChildren(juce::Graphics&) override;
     void resized() override;
