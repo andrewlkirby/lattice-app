@@ -85,13 +85,25 @@ include(CPM)
 
 # Patched when downloaded (cmake/patches; each file says why). The patched copy has its own cache
 # folder (CUSTOM_CACHE_KEY): change the key with the patches, and JUCE is fetched and patched again.
+# JUCE configures its helper tools in folders of their own, which won't take another JUCE folder: in
+# an older build folder, those go first.
+set(LATTICE_JUCE_KEY 8.0.15-lattice-2)
+file(GLOB juceTools "${CMAKE_CURRENT_BINARY_DIR}/_deps/juce-build/tools" "${CMAKE_CURRENT_BINARY_DIR}/vst3_helpers/*")
+foreach(folder IN LISTS juceTools)
+    if(EXISTS "${folder}/CMakeCache.txt")
+        file(STRINGS "${folder}/CMakeCache.txt" madeFrom REGEX "^CMAKE_HOME_DIRECTORY")
+        if(NOT madeFrom MATCHES "/${LATTICE_JUCE_KEY}(/|$)")
+            file(REMOVE_RECURSE "${folder}")
+        endif()
+    endif()
+endforeach()
 CPMAddPackage(
     NAME JUCE
     GITHUB_REPOSITORY juce-framework/JUCE
     GIT_TAG 8.0.15
     OPTIONS "JUCE_BUILD_EXTRAS OFF" "JUCE_BUILD_EXAMPLES OFF"
-    CUSTOM_CACHE_KEY 8.0.15-vblank-1
-    PATCH_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-vblank-1.cmake")
+    CUSTOM_CACHE_KEY ${LATTICE_JUCE_KEY}
+    PATCH_COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/patches/juce-2.cmake")
 
 if(LATTICE_PROFILE)
     CPMAddPackage(
